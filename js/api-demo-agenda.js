@@ -813,6 +813,25 @@
       row.transcript.roles = out; row.transcript.rolesSource = 'manual';
       return out;
     },
+    /* nota escrita a mao (30/11): entra como anotacao ja transcrita */
+    writeNote: function (recordId, text) {
+      var u = H.needVerified(), t = String(text || '').trim();
+      if (!t) throw pgErr('note_empty');
+      if (t.length > 20000) throw pgErr('field_too_long');
+      if (recordId && !H.recById(recordId)) throw pgErr('not_found');
+      var row = { id: 'rec-note-' + Date.now() + '-' + Math.floor(Math.random() * 1000), kind: 'note', proId: u.id, recordId: recordId || null, startedAt: Date.now(), seconds: 0, status: 'transcribed',
+        transcribedAt: Date.now(), transcript: { roles: { A: 'psychologist' }, rolesSource: 'manual', utterances: [{ sp: 'A', t0: 0, t1: 0, x: t }] } };
+      S.recordings.push(row);
+      return row.id;
+    },
+    editLine: function (id, index, text) {
+      var u = pro(), row = myRec(u, id), t = String(text || '').trim();
+      if (!row.transcript) throw pgErr('transcript_not_ready');
+      if (t.length > 20000) throw pgErr('field_too_long');
+      if (!(index >= 0 && index < row.transcript.utterances.length)) throw pgErr('not_found');
+      if (!t) row.transcript.utterances.splice(index, 1); else row.transcript.utterances[index].x = t;
+      return true;
+    },
     remove: function (id) {
       var u = pro(), row = myRec(u, id);
       if (row.audioPath) throw pgErr('audio_pending');

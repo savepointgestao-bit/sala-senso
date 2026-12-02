@@ -15,6 +15,21 @@
   };
   applyTheme(window.Theme.get());
 
+  /* cor do app (01/12): verde (padrao), azul petroleo, ametista, coral ou grafite. Fica no aparelho, como o tema. */
+  var CK = 'senso-cor', ACCENTS = { verde: '#17624f', petroleo: '#0f5b70', ametista: '#5b3f9e', coral: '#b84a37', grafite: '#2f3b45' };
+  function applyAccent(v) {
+    var r = document.documentElement;
+    if (v && v !== 'verde' && ACCENTS[v]) r.setAttribute('data-accent', v); else r.removeAttribute('data-accent');
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', ACCENTS[v] || ACCENTS.verde);
+  }
+  window.Accent = {
+    list: [['verde', 'Verde Senso'], ['petroleo', 'Azul Maré'], ['ametista', 'Ametista Aurora'], ['coral', 'Coral Afeto'], ['grafite', 'Grafite Noturno']],
+    color: function (k) { return ACCENTS[k] || ACCENTS.verde; },
+    get: function () { try { var v = localStorage.getItem(CK); return ACCENTS[v] ? v : 'verde'; } catch (e) { return 'verde'; } },
+    set: function (v) { try { if (!v || v === 'verde') localStorage.removeItem(CK); else localStorage.setItem(CK, v); } catch (e) { /* ignore */ } applyAccent(v); }
+  };
+  applyAccent(window.Accent.get());
+
   /* ---------------------------------------------------------------- rotas */
   function parse() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
@@ -54,6 +69,7 @@
   var ROUTES = [
     { re: /^inicio$/, who: 'any', title: 'Início', build: function (ctx) { return ctx.me.profile.role === 'professional' ? S.homeProfessional(ctx) : S.homePatient(ctx); } },
     { re: /^conta$/, who: 'any', title: 'Conta', build: function (ctx) { return S.account(ctx); } },
+    { re: /^conta\/([a-z]+)$/, who: 'any', title: 'Conta', build: function (ctx, q, m) { return S.account(ctx, m[1]); } },
     { re: /^diario$/, who: 'patient', title: 'Diário', build: function (ctx) { return S.diary(ctx); } },
     { re: /^diario\/([A-Za-z0-9-]+)$/, who: 'patient', title: function (m) { return m[1] === 'novo' ? 'Novo registro' : 'Editar registro'; },
       build: function (ctx, q, m) { return S.diaryEditor(ctx, m[1] === 'novo' ? null : m[1]); } },
@@ -139,7 +155,7 @@
 
   var wasAuthed = null, token = 0, queued = false;
 
-  function mount(node, title) { UI.mount(node, title); if (window.Assistant) Assistant.sync(); if (window.Recorder) Recorder.place(); }
+  function mount(node, title) { UI.mount(node, title); if (window.Boot) Boot.done(); if (window.Assistant) Assistant.sync(); if (window.Recorder) Recorder.place(); if (window.Joystick) Joystick.sync(null, !!document.querySelector('#app .app[data-joy]')); if (window.Guia) Guia.route(); }
 
   function errorPage(msg, retry) { return S.errorPage(msg, retry ? render : null); }
 
@@ -240,7 +256,7 @@
         if (needMfa && !ctx.mfa.enrolled && ctx.policy.mfa_required) return mount(S.mfaSetup({ required: true }), 'Verificação em duas etapas');
         if (needMfa && ctx.mfa.enrolled && !ctx.mfa.verified) return mount(S.mfaVerify(), 'Código de verificação');
         if (path === 'ativar-2fa') {
-          if (!needMfa || ctx.mfa.enrolled) { location.hash = '#/conta'; return; }
+          if (!needMfa || ctx.mfa.enrolled) { location.hash = '#/conta/seguranca'; return; }
           return mount(S.mfaSetup({ required: false }), TITLES['ativar-2fa']);
         }
         if (path === 'inicio' && ctx.admin && ctx.mode === 'admin') { location.hash = '#/equipe'; return; }
@@ -249,7 +265,7 @@
           return mount(S.team(ctx), TITLES.equipe);
         }
         /* Equipe no modo Administrador so usa Equipe, Conta e Suporte; as telas de psicologo e de paciente ficam para os outros modos. */
-        if (ctx.admin && ctx.mode === 'admin' && path !== 'conta') { location.hash = '#/equipe'; return; }
+        if (ctx.admin && ctx.mode === 'admin' && !/^conta(\/|$)/.test(path)) { location.hash = '#/equipe'; return; }
         if (!found) { location.hash = '#/inicio'; return; }
         var rt = found.r;
         if ((rt.who === 'patient' && pro) || (rt.who === 'professional' && !pro)) { location.hash = '#/inicio'; return; }

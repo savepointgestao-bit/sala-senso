@@ -15,7 +15,7 @@
     return (hh ? hh + ':' + z(mm) : String(mm)) + ':' + z(ss);
   }
   function titleOf(it) {
-    if (it.kind === 'note') return it.patient_name ? 'Anotação sobre ' + it.patient_name : 'Anotação de voz';
+    if (it.kind === 'note') return it.patient_name ? 'Anotação sobre ' + it.patient_name : (it.seconds === 0 ? 'Anotação escrita' : 'Anotação de voz');
     return 'Consulta com ' + (it.patient_name || 'paciente');
   }
   function errText(e) {
@@ -48,6 +48,31 @@
   }
 
   /* ---------------------------------------------------------------- lista */
+  /* Nota escrita a mão (30/11): sem áudio, entra na lista como as anotações de voz. o = { recordId, onSaved(id) } */
+  S.writeNoteSheet = function (o) {
+    o = o || {};
+    var holder = h('div', null, UI.loading());
+    var sh = UI.sheet({ title: 'Escrever anotação', content: holder });
+    (o.recordId ? Promise.resolve(null) : API.pro.patients().catch(function () { return []; })).then(function (list) {
+      var who = list ? UI.field({ label: 'Sobre qual paciente?', type: 'select', optional: true,
+        options: [['', 'Nenhum, é uma anotação solta']].concat(list.map(function (p) { return [p.record_id, p.full_name]; })) }) : null;
+      var text = UI.field({ label: 'Anotação', type: 'textarea', rows: 7, maxlength: 20000 });
+      var general = h('div', { 'aria-live': 'polite' });
+      var save = UI.button('Salvar anotação', { type: 'submit' });
+      var form = h('form', { novalidate: true, onsubmit: function (ev) {
+        ev.preventDefault(); general.textContent = '';
+        if (!text.value().trim()) { text.setError('Escreva a anotação.'); text.input.focus(); return; }
+        UI.busy(save, true);
+        API.transcripts.writeNote(o.recordId || (who && who.value()) || null, text.value()).then(function (id) {
+          sh.close('done'); UI.toast('Anotação salva.', 'circle-check'); if (o.onSaved) o.onSaved(id); else location.hash = '#/transcricao?id=' + id;
+        }).catch(function (e) { UI.busy(save, false); Diag.error('nota-escrita', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora.'))); });
+      } }, who ? who.el : null, text.el, general, save);
+      UI.clear(holder); holder.appendChild(form);
+      try { text.input.focus(); } catch (e) { /* ignore */ }
+    });
+    return sh;
+  };
+
   S.transcripts = function (ctx, q) {
     var recordId = (q && q.paciente) || null;
     var holder = h('div', null, UI.loading());
@@ -56,7 +81,7 @@
     var timer = null;
     var node = S.shell(ctx, 'pacientes', [
       UI.backLink(recordId ? '#/pacientes/' + recordId : '#/inicio', recordId ? 'Ficha do paciente' : 'Início'),
-      UI.pageHead('Transcrições', 'O áudio é apagado depois que vira texto.'),
+      UI.pageHead('Transcrições', 'O áudio é apagado depois que vira texto.', verified ? h('button', { type: 'button', class: 'btn auto sm', onclick: function () { S.writeNoteSheet({ recordId: recordId }); } }, UI.svg('square-pen', 18), 'Escrever anotação') : null),
       autoBar, holder]);
 
     /* Resumo automático (chave em Conta): só psicóloga verificada vê. Mostra o estado e abre a mesma folha de Conta. */
@@ -155,11 +180,27 @@
       var banner = h('div', { class: 'tr-banner' });
       function paint() {
         clear(lines);
-        d.utterances.forEach(function (u) {
+        d.utterances.forEach(function (u, idx) {
           var r = roles[u.sp];
-          lines.appendChild(h('div', { class: 'tr-line ' + (r === 'psychologist' ? 'psy' : r === 'patient' ? 'pat' : 'unk'), role: 'listitem' },
-            h('div', { class: 'tr-head' }, h('span', { class: 'tr-who' }, who(u.sp)), h('span', { class: 'tr-time' }, stamp(u.t0))),
-            h('p', { class: 'tr-x' }, u.x)));
+          var para = h('p', { class: 'tr-x' }, u.x);
+          var line = h('div', { class: 'tr-line ' + (r === 'psychologist' ? 'psy' : r === 'patient' ? 'pat' : 'unk'), role: 'listitem' });
+          /* corrigir o texto da fala (30/11): toca no lápis, edita e salva; vazio tira a fala */
+          var pen = h('button', { type: 'button', class: 'tr-edit', 'aria-label': 'Editar a fala de ' + who(u.sp) + ' em ' + stamp(u.t0), onclick: function () {
+            var ta = h('textarea', { class: 'tr-edit-box', rows: '4', maxlength: '20000', 'aria-label': 'Texto da fala' }); ta.value = u.x;
+            var ok = UI.button('Salvar', { auto: true, onclick: function () {
+              UI.busy(ok, true);
+              API.transcripts.editLine(id, idx, ta.value).then(function () {
+                if (ta.value.trim()) u.x = ta.value.trim(); else d.utterances.splice(idx, 1);
+                UI.toast('Texto salvo.', 'circle-check'); paint();
+              }).catch(function (e) { UI.busy(ok, false); Diag.error('transcricao-editar', e); UI.toast(errText(e)); });
+            } });
+            var cancel = UI.button('Cancelar', { auto: true, variant: 'ghost', onclick: function () { paint(); } });
+            line.replaceChild(h('div', { class: 'tr-editing' }, ta, h('div', { class: 'btn-row mt8' }, cancel, ok)), para);
+            pen.hidden = true; ta.focus();
+          } }, UI.svg('pencil', 16));
+          line.appendChild(h('div', { class: 'tr-head' }, h('span', { class: 'tr-who' }, who(u.sp)), h('span', { class: 'tr-time' }, u.t1 ? stamp(u.t0) : ''), pen));
+          line.appendChild(para);
+          lines.appendChild(line);
         });
         clear(banner);
         if (d.kind === 'session' && d.speakers < 2) {
@@ -230,7 +271,7 @@
         UI.pageHead(titleOf(d), T.whenLabel(d.started_at) + (d.seconds ? ' · ' + minutes(d.seconds) : '')),
         aiCard(),
         h('div', { class: 'card tr-card' }, banner, lines),
-        h('p', { class: 'muted tr-warn' }, 'Revise antes de usar. A transcrição automática pode errar nomes, remédios e números.'),
+        d.seconds === 0 ? null : h('p', { class: 'muted tr-warn' }, 'A transcrição pode errar. Revise antes de usar.'),
         h('div', { class: 'btn-row' }, copy, del)));
     }
 
@@ -304,7 +345,6 @@
         API.transcripts.feedbackSave(recordingId, stars.get(), why.value().trim()).then(function () { UI.toast('Obrigado pela nota.', 'circle-check'); sh.close('done'); })
           .catch(function (e) { UI.busy(send, false); Diag.error('resumo-nota', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível enviar agora. Tente de novo.'))); });
       } },
-        h('p', { class: 'muted' }, 'Sua nota ajuda a equipe do Senso a melhorar o resumo. Leva poucos segundos.'),
         h('div', { class: 'field' }, h('div', { class: 'lbl' }, 'Sua nota'), stars.el), why.el, general,
         h('div', { class: 'dialog-actions' }, send, later));
       sh = UI.sheet({ title: 'Como ficou o resumo?', content: form, focus: null, onClose: function (reason) {

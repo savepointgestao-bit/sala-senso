@@ -18,10 +18,10 @@
     if (pro) {
       return { main: [['inicio', '#/inicio', 'house', 'Início'], ['pacientes', '#/pacientes', 'users', 'Pacientes'], ['agenda', '#/agenda', 'calendar-days', 'Agenda'],
         ['financeiro', '#/financeiro', 'wallet', 'Financeiro'], ['conta', '#/conta', 'user', 'Conta']],
-        /* no celular, Saude fica no "Mais" (a barra de baixo continua com 5 itens) */
-        more: [['saude', '#/saude', 'heart-pulse', 'Saúde']],
+        /* Saude fica dentro de Conta desde 26/11 (pedido do Luis) */
+        more: [],
         /* titulos do menu lateral (so no computador): [titulo, chaves dos itens embaixo dele, na ordem] */
-        sections: [['Rotina', ['inicio', 'pacientes', 'agenda']], ['Gestão', ['financeiro', 'saude', 'conta']]] };
+        sections: [['Rotina', ['inicio', 'pacientes', 'agenda']], ['Gestão', ['financeiro', 'conta']]] };
     }
     return { main: [['inicio', '#/inicio', 'house', 'Início'], ['diario', '#/diario', 'notebook-pen', 'Diário'], ['consultas', '#/consultas', 'calendar-days', 'Consultas'],
       ['conta', '#/conta', 'user', 'Conta']], more: [], sections: [['Seu espaço', ['inicio', 'diario', 'consultas']], ['Mais opções', ['conta']]] };
@@ -114,7 +114,7 @@
       all.forEach(function (it) { if (!used[it[0]]) out.push(link(it)); });
       return out;
     }
-    function me(size) { return UI.avatar(p.full_name, { size: size, level: !pro && ctx.progress ? ctx.progress.level : null }); }
+    function me(size) { return UI.avatar(p.full_name, { size: size, userId: p.id, level: !pro && ctx.progress ? ctx.progress.level : null }); }
     function helpBtn(cls) {
       return h('a', { class: 'help-btn ' + cls, href: '#/ajuda', 'aria-current': active === 'ajuda' ? 'page' : null, 'aria-label': 'Preciso de ajuda' }, UI.svg('life-buoy', 20), h('span', { class: 'lbl' }, 'Preciso de ajuda'));
     }
@@ -129,7 +129,7 @@
       var sh = UI.sheet({ title: 'Mais', content: h('div', { class: 'group' }, rows) });
     } }, UI.svg('ellipsis', 22), h('span', null, 'Mais')) : null;
 
-    var node = h('div', { class: 'app', 'data-assist': withHelp ? '1' : null },
+    var node = h('div', { class: 'app', 'data-assist': withHelp ? '1' : null, 'data-joy': pro && !adminMode ? '1' : null, 'data-role': adminMode ? null : (pro ? 'pro' : 'patient') },   /* joystick do psicologo (so no APK: joystick.js) */
       h('a', { class: 'skip-link', href: '#conteudo' }, 'Pular para o conteúdo'),
       h('aside', { class: 'side' },
         h('div', { class: 'side-top' }, UI.brand('#/inicio'), withBell ? bellButton(ctx) : null),

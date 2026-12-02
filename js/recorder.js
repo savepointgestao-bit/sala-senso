@@ -123,21 +123,18 @@
       } });
       UI.clear(holder);
       holder.appendChild(h('div', null,
-        h('p', { class: 'muted' }, 'Grave um recado, uma ideia ou o rascunho de um prontuário. O áudio fica criptografado neste celular e, ao terminar, sobe para virar texto (depois é apagado). Não precisa de autorização do(a) paciente e ninguém é avisado, mas, se for gravar outra pessoa, ela precisa saber.'),
-        who.el, h('div', { class: 'dialog-actions' }, go)));
+        who.el, h('div', { class: 'dialog-actions' }, go),
+        window.Screens && Screens.writeNoteSheet ? h('button', { type: 'button', class: 'linkbtn mt16', onclick: function () { var rid = who.value() || null; sh.close('go'); Screens.writeNoteSheet({ recordId: rid }); } }, UI.svg('square-pen', 16), ' Prefiro escrever') : null));
     });
   }
 
-  /* Mostra o botao do microfone so onde ha tela do psicologo e nao ha gravacao em andamento (ai a barra "Gravando" ja esta na tela). */
+  /* O botao redondo do microfone saiu em 26/11 (pedido do Luis): "Gravar anotacao" agora e um atalho da bolinha (joystick.js),
+     que chama Recorder.noteSheet. Aqui so garante que nao sobra botao antigo na tela. */
   function place() {
-    var show = !!uid && !state.active && !!document.querySelector('#app .app');
-    if (show && !(fab && fab.isConnected)) {
-      fab = h('button', { type: 'button', class: 'rec-fab', 'aria-label': 'Gravar anotação', title: 'Gravar anotação', onclick: noteSheet }, UI.svg('mic', 26));
-      document.body.appendChild(fab);
-    }
-    if (fab) fab.hidden = !show;
-    document.documentElement.classList.toggle('rec-fab-on', show);
+    if (fab) { fab.remove(); fab = null; }
+    document.documentElement.classList.remove('rec-fab-on');
   }
+  function canNote() { return !!uid && !state.active; }
 
   /* Botao "Gravar anotacao" da ficha do paciente. who = nome do paciente, quando a anotacao e sobre alguem. */
   function noteButton(recordId, who, cls) {
@@ -350,7 +347,7 @@
   window.Recorder = {
     supported: function () { return true; },
     state: function () { return { active: state.active, id: state.id, appt: state.appt, seconds: state.seconds }; },
-    start: start, startNote: startNote, noteButton: noteButton, place: place, stop: stop, sync: sync, local: local, sendNow: sendNow, refresh: refresh, attach: attach, reset: reset, errorText: errorText, askFirst: askFirst, clock: clock,
+    start: start, startNote: startNote, noteButton: noteButton, noteSheet: function () { if (canNote()) noteSheet(); else UI.toast('Já tem uma gravação em andamento.'); }, place: place, stop: stop, sync: sync, local: local, sendNow: sendNow, refresh: refresh, attach: attach, reset: reset, errorText: errorText, askFirst: askFirst, clock: clock,
     /* a consulta esta no periodo em que o servidor deixa gravar (2 h antes ate 3 h depois do fim)? So para decidir se mostra o botao. */
     inWindow: function (a) {
       var st = Date.parse(a.starts_at), en = st + (Number(a.duration_minutes) || 50) * 60000, now = Date.now();

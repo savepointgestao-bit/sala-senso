@@ -27,10 +27,11 @@
       ctx.admin ? row('Perfil', S.roleLabel(ctx)) : null, /* so a equipe precisa ver em que modo esta */
       pro ? h('div', { class: 'item' }, h('span', { class: 't' }, 'CRP'), h('span', { class: 'v' }, pro.crp_region + '/' + pro.crp_number + ' ',
         pro.verification === 'verified' ? h('span', { class: 'badge ok' }, 'CRP verificado') : h('span', { class: 'badge warn' }, 'Em análise'))) : null,
+      window.Photos ? actionRow('image', 'Foto de perfil', 'Aparece para você e para quem atende ou te atende', function () { Photos.editor({ id: p.id, name: p.full_name }); }) : null,
       actionRow('square-pen', 'Editar meus dados', null, function () { S.editProfile(ctx); }),
       pro && pro.verification === 'verified' && S.proSettingsSheet ? actionRow('file-text', 'Dados profissionais e recibos', null, function () { S.proSettingsSheet(ctx); }) : null,
       pro && pro.verification === 'verified' && S.autoSummarySheet ? actionRow('sparkles', 'Resumo automático das sessões', 'Escreve o rascunho sozinho depois da transcrição', function () { S.autoSummarySheet(ctx); }) : null,
-      isPat ? actionRow('message-circle', 'Aviso por WhatsApp', 'Mensagem um dia antes da consulta', function () { S.waOptinSheet(ctx); }) : null,
+      isPat ? actionRow('message-circle', 'Aviso por WhatsApp', 'Mensagem antes da consulta', function () { S.waOptinSheet(ctx); }) : null,
       auth.hasPassword ? actionRow('mail', 'Trocar e-mail', null, function () { S.changeEmail(ctx); }) : null);
   };
 
@@ -51,7 +52,7 @@
       say(!!st.on);
       body.appendChild(h('div', null,
         h('ul', { class: 'consent-list' },
-          h('li', null, 'Um dia antes da consulta, você recebe uma mensagem com o dia e a hora.'),
+          h('li', null, 'Antes da consulta, você recebe uma mensagem com o dia e a hora.'),
           h('li', null, 'Só sai se o seu psicólogo(a) usa lembretes automáticos.'),
           h('li', null, 'A mensagem não diz com quem é nem o motivo. O envio passa pelo WhatsApp (Meta).'),
           h('li', null, 'Por esse número você também pode mandar "oi" para pedir consulta, trocar o horário ou cancelar.')),

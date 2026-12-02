@@ -1,0 +1,115 @@
+/* Atalhos do psicologo (a "bolinha"), so no APK. Ver js/joystick.js. */
+.has-joy #app main, .has-joy #app .main { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+/* icone discreto: um tracinho acima da barra de baixo (area de toque de 56 x 32) */
+.joy-launch { position: fixed; left: 50%; bottom: calc(4.6rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9; width: 56px; height: 32px;
+  border: 0; padding: 0; background: transparent; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.joy-dot { width: 30px; height: 5px; border-radius: 3px; background: var(--mute); opacity: .45; transition: opacity .15s, width .15s; }
+.joy-launch:hover .joy-dot, .joy-launch:focus-visible .joy-dot { opacity: .8; width: 38px; }
+.joy-launch:focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; border-radius: 10px; }
+.joy.shown .joy-launch { visibility: hidden; }
+.joy-pad { position: fixed; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); width: 0; height: 0; z-index: 9; touch-action: none; display: none; }
+.joy.shown .joy-pad { display: block; }
+.joy.shown .joy-ball { animation: joy-in .18s ease both; }
+@keyframes joy-in { from { opacity: 0; transform: scale(.5) translateY(14px); } to { opacity: 1; transform: none; } }
+.joy-glow { position: absolute; left: -110px; top: -138px; width: 220px; height: 220px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pri) 28%, transparent) 0 35%, transparent 70%); opacity: 0; transform: scale(.6); transition: opacity .15s, transform .15s; }
+.joy-pad.on .joy-glow { opacity: 1; transform: scale(1); }
+.joy-ball { position: absolute; left: -28px; top: -56px; width: 56px; height: 56px; border-radius: 50%; border: 0; padding: 0; cursor: grab; touch-action: none;
+  background: var(--pri); color: var(--pri-ink); box-shadow: var(--pop); display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.joy-ball:focus-visible { outline: 3px solid var(--pri); outline-offset: 3px; }
+.joy-hold { position: absolute; left: -46px; top: -74px; width: 92px; height: 92px; pointer-events: none; transform: rotate(-90deg); opacity: 0; transition: opacity .12s; }
+.joy-hold.on { opacity: 1; }
+.joy-hold circle, .jt-ring circle { fill: none; }
+.joy-hold .track, .jt-ring .track { stroke: var(--line); }
+.joy-hold .fill, .jt-ring .fill { stroke: var(--pri); stroke-linecap: round; }
+.joy-opt { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 96px; pointer-events: none;
+  font-size: .78rem; font-weight: 650; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .5rem .6rem;
+  opacity: 0; transition: opacity .15s, transform .15s, background .1s; }
+.joy-pad.on .joy-opt { opacity: 1; }
+.joy-opt.hot { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); transform: translate(-50%, -50%) scale(1.08); }
+.joy-opt[data-dir="up"] { left: 0; top: -142px; }
+.joy-opt[data-dir="left"] { left: -116px; top: -70px; }
+.joy-opt[data-dir="right"] { left: 116px; top: -70px; }
+.joy-opt[data-dir="down"] { left: 0; top: 42px; z-index: 2; }
+.joy-corner { position: fixed; bottom: calc(16.5rem + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%; border: 2px dashed var(--pri);
+  background: var(--surface); color: var(--pri); display: none; place-items: center; font: 700 1.3rem var(--font); z-index: 9; pointer-events: none; }
+.joy-help { left: 1rem; } .joy-gear { right: 1rem; }
+.joy.pressing .joy-corner { display: grid; animation: joy-pop .18s ease both; }
+.joy-corner.hot { background: var(--pri); color: var(--pri-ink); border-style: solid; transform: scale(1.15); }
+@keyframes joy-pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; } }
+.has-sheet .joy { visibility: hidden; }
+@media (min-width: 960px) { .joy { display: none; } }
+
+/* ajustes */
+.joy-form { display: grid; gap: .6rem; }
+.joy-field { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; gap: .6rem; margin: 0; }
+.joy-segs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.joy-seg { flex: 1; min-width: 6rem; position: relative; display: flex; justify-content: center; border: 1px solid var(--line); border-radius: 12px; padding: .6rem .4rem; cursor: pointer; font-weight: 600; font-size: .88rem; }
+.joy-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.joy-seg:has(input:checked) { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); }
+.joy-seg:has(input:focus-visible) { outline: 3px solid var(--pri); outline-offset: 2px; }
+
+/* tutorial: fundo quase todo escuro */
+.jt-ov { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: 1.2rem; background: rgba(6, 12, 14, 0); animation: jt-dim .35s ease forwards; }
+@keyframes jt-dim { to { background: rgba(6, 12, 14, .94); } }
+.jt-card { width: 100%; max-width: 360px; background: var(--surface); color: var(--ink); border-radius: 22px; padding: 1.1rem; display: flex; flex-direction: column; gap: .75rem;
+  opacity: 0; transform: translateY(16px) scale(.97); animation: jt-pop .35s .08s ease forwards; touch-action: pan-y; user-select: none; }
+@keyframes jt-pop { to { opacity: 1; transform: none; } }
+.jt-card h2 { font-size: 1.15rem; margin: 0; text-wrap: balance; }
+.jt-card p { margin: 0; }
+#jt-text { color: var(--mute); font-size: .92rem; min-height: 3.9em; }
+.jt-actions { display: flex; gap: .5rem; } .jt-actions .btn { flex: 1; }
+.jt-go-next { animation: jt-in-r .25s ease; } .jt-go-prev { animation: jt-in-l .25s ease; }
+@keyframes jt-in-r { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes jt-in-l { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.jt-dots { display: flex; gap: 6px; justify-content: center; }
+.jt-dots span { width: 7px; height: 7px; border-radius: 4px; background: var(--line); }
+.jt-dots span.on { background: var(--pri); width: 18px; }
+.jt-stage { position: relative; height: 190px; border-radius: 16px; background: var(--pri-soft); overflow: hidden; }
+.jt-ball { position: absolute; left: 50%; top: 62%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--pri); }
+.jt-lab { position: absolute; transform: translate(-50%, -50%); font-size: .7rem; font-weight: 650; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; white-space: nowrap; opacity: 0; }
+.jt-up { left: 50%; top: 22%; } .jt-left { left: 20%; top: 50%; } .jt-right { left: 80%; top: 50%; } .jt-down { left: 50%; top: 92%; }
+.jt-finger { position: absolute; left: 50%; top: 62%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255, 255, 255, .55); border: 2px solid var(--ink); opacity: 0; }
+.jt-ring { position: absolute; left: 50%; top: 62%; width: 70px; height: 70px; margin: -35px 0 0 -35px; transform: rotate(-90deg); opacity: 0; }
+.jt-sheet { position: absolute; left: 10%; right: 10%; bottom: -60%; height: 52%; background: var(--surface); border: 1px solid var(--line); border-radius: 14px 14px 0 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+.jt-sheet i { display: block; height: 8px; border-radius: 4px; background: var(--line); }
+.jt-sheet i:nth-child(1) { width: 60%; } .jt-sheet i:nth-child(2) { width: 80%; } .jt-sheet i:nth-child(3) { width: 50%; }
+.jt-corner { position: absolute; bottom: 10px; width: 34px; height: 34px; border-radius: 50%; border: 2px dashed var(--pri); background: var(--surface); color: var(--pri); display: grid; place-items: center; font-weight: 700; opacity: 0; }
+.jt-help { left: 12px; } .jt-gear { right: 12px; }
+.jt-st-1 .jt-lab { opacity: .55; }
+.jt-st-1 .jt-finger { animation: jt-f-drag 2.4s ease-in-out infinite; }
+.jt-st-1 .jt-ball { animation: jt-b-drag 2.4s ease-in-out infinite; }
+.jt-st-1 .jt-up { animation: jt-lab-hot 2.4s ease-in-out infinite; }
+@keyframes jt-f-drag { 0%, 10% { opacity: 0; transform: none; } 18% { opacity: 1; transform: none; } 55%, 70% { opacity: 1; transform: translateY(-46px); } 85%, 100% { opacity: 0; transform: translateY(-46px); } }
+@keyframes jt-b-drag { 0%, 18% { transform: none; } 55%, 70% { transform: translateY(-28px); } 82%, 100% { transform: none; } }
+@keyframes jt-lab-hot { 0%, 45% { opacity: .55; } 55%, 72% { opacity: 1; background: var(--pri); color: var(--pri-ink); transform: translate(-50%, -50%) scale(1.12); } 85%, 100% { opacity: .55; } }
+.jt-st-2 .jt-finger { animation: jt-f-tap 2.4s ease infinite; }
+.jt-st-2 .jt-lab { animation: jt-lab-show 2.4s ease infinite; }
+@keyframes jt-f-tap { 0%, 8% { opacity: 0; transform: scale(1.4); } 18% { opacity: 1; transform: scale(1); } 26% { transform: scale(.8); } 34% { opacity: 1; transform: scale(1); } 44%, 100% { opacity: 0; } }
+@keyframes jt-lab-show { 0%, 30% { opacity: 0; } 40%, 88% { opacity: 1; } 100% { opacity: 0; } }
+.jt-st-3 .jt-finger { animation: jt-f-hold 3.2s ease infinite; }
+.jt-st-3 .jt-ring { animation: jt-r-show 3.2s ease infinite; }
+.jt-st-3 .jt-ring .fill { animation: jt-r-fill 3.2s linear infinite; }
+.jt-st-3 .jt-sheet { animation: jt-sh-up 3.2s ease infinite; }
+@keyframes jt-f-hold { 0%, 6% { opacity: 0; } 12%, 62% { opacity: 1; } 70%, 100% { opacity: 0; } }
+@keyframes jt-r-show { 0%, 18% { opacity: 0; } 24%, 60% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes jt-r-fill { 0%, 24% { stroke-dashoffset: 188.5; } 58%, 100% { stroke-dashoffset: 0; } }
+@keyframes jt-sh-up { 0%, 60% { bottom: -60%; } 70%, 92% { bottom: 0; } 100% { bottom: -60%; } }
+.jt-st-4 .jt-corner { animation: jt-c-show 3s ease infinite; }
+.jt-st-4 .jt-gear { animation: jt-c-show 3s ease infinite, jt-c-hot 3s ease infinite; }
+.jt-st-4 .jt-ball { animation: jt-b-gear 3s ease-in-out infinite; }
+.jt-st-4 .jt-finger { animation: jt-f-gear 3s ease-in-out infinite; }
+@keyframes jt-c-show { 0%, 12% { opacity: 0; } 20%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes jt-c-hot { 0%, 55% { background: var(--surface); color: var(--pri); } 62%, 85% { background: var(--pri); color: var(--pri-ink); } 100% { background: var(--surface); } }
+@keyframes jt-b-gear { 0%, 20% { transform: none; } 60%, 85% { transform: translate(58px, 30px); } 100% { transform: none; } }
+@keyframes jt-f-gear { 0%, 8% { opacity: 0; transform: none; } 16% { opacity: 1; transform: none; } 60%, 80% { opacity: 1; transform: translate(105px, 52px); } 90%, 100% { opacity: 0; transform: translate(105px, 52px); } }
+@media (prefers-reduced-motion: reduce) {
+  .jt-ov { animation: none; background: rgba(6, 12, 14, .94); } .jt-card { animation: none; opacity: 1; transform: none; }
+  .jt-stage *, .jt-stage .fill { animation: none !important; }
+  .jt-st-1 .jt-up, .jt-st-2 .jt-lab { opacity: 1; } .jt-st-3 .jt-ring, .jt-st-4 .jt-corner { opacity: 1; }
+  .joy-glow, .joy-opt, .joy-hold, .joy-dot { transition: none; } .joy.shown .joy-ball { animation: none; }
+}
+/* avisos rapidos (toast) sobem para nao cobrir a bolinha */
+@media (max-width: 959px) { .has-joy .toast { bottom: calc(7.4rem + env(safe-area-inset-bottom)); } }
+.jt-note { margin: .6rem 0 0; font-size: .85rem; opacity: .8; }
+.jt-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .8rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 12px; font-weight: 650; }

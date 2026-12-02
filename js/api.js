@@ -307,6 +307,13 @@
       use: function (code, accept) { return sb.rpc('use_invite_link', { p_code: String(code || ''), p_accept: !!accept }).then(ok); }
     },
 
+    /* Foto de perfil (30/11): a propria; o psicologo ve as dos pacientes dele e o paciente, a do psicologo. */
+    photos: {
+      set: function (dataUrl) { return sb.rpc('photo_set', { p_photo: dataUrl || '' }).then(ok).then(function () { return true; }); },
+      forUsers: function (ids) { return sb.rpc('photos_get', { p_ids: ids }).then(ok); },
+      forRecords: function (ids) { return sb.rpc('photos_for_records', { p_records: ids }).then(ok); }
+    },
+
     /* Paciente: com quem compartilha o diario. share liga ou desliga UMA anotacao; setAuto liga o "compartilhar as novas automaticamente". */
     sharing: {
       mine: function () { return sb.rpc('my_sharing').then(ok); },
@@ -362,6 +369,7 @@
       ficha: function (recordId) { return sb.rpc('pro_ficha_get', { p_record: recordId }).then(ok); },
       /* patch = so o que mudou. Campo vazio apaga. clinical e remendado campo a campo. */
       saveFicha: function (recordId, patch) { return sb.rpc('pro_ficha_save', { p_record: recordId, p: patch }).then(ok).then(function () { return true; }); },
+      deletePatient: function (recordId) { return sb.rpc('pro_delete_patient', { p_record: recordId }).then(ok).then(function () { return true; }); },
       setStatus: function (recordId, status) { return sb.rpc('pro_set_patient_status', { p_record: recordId, p_status: status }).then(ok).then(function () { return true; }); },
       /* dados do psicologo para recibos e documentos */
       settings: function () { return sb.rpc('pro_settings_get').then(ok); },
@@ -414,7 +422,8 @@
       /* Carga de um dia (YYYY-MM-DD; vazio = hoje) e da semana dele -> { day, daily_limit, weekly_limit, day_count, week_count } (limite null = desligado) */
       workload: function (ymd) { return sb.rpc('pro_workload', { p_day: ymd || null }).then(ok); },
       waReminders: function () { return sb.rpc('my_wa_reminders').then(ok); },
-      setWaReminders: function (on) { return sb.rpc('set_wa_reminders', { p_on: !!on }).then(ok); }
+      setWaReminders: function (on) { return sb.rpc('set_wa_reminders', { p_on: !!on }).then(ok); },
+      setWaHours: function (hrs) { return sb.rpc('set_wa_hours_before', { p_hours: Number(hrs) }).then(ok); }
     },
     /* aceite do paciente para receber lembretes pelo WhatsApp */
     wa: {
@@ -532,7 +541,10 @@
         list: function (recordId) { return sb.rpc('transcripts_list', { p_record: recordId || null, p_limit: 40 }).then(ok); },
         get: function (id) { return sb.rpc('transcript_get', { p_recording: id }).then(ok); },
         swapRoles: function (id) { return sb.rpc('transcript_swap_roles', { p_recording: id }).then(ok); },
-        remove: function (id) { return sb.rpc('transcript_delete', { p_recording: id }).then(ok).then(function () { return true; }); }
+        remove: function (id) { return sb.rpc('transcript_delete', { p_recording: id }).then(ok).then(function () { return true; }); },
+        /* nota escrita a mao e correcao do texto (30/11) */
+        writeNote: function (recordId, text) { return sb.rpc('note_write', { p_record: recordId || null, p_text: text }).then(ok); },
+        editLine: function (id, index, text) { return sb.rpc('transcript_edit_line', { p_recording: id, p_index: index, p_text: text || '' }).then(ok).then(function () { return true; }); }
       };
     })(),
 

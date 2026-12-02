@@ -31,7 +31,7 @@
     var interv = UI.field({ label: 'Intervenções', type: 'textarea', rows: 2, cls: 'short', maxlength: 4000, value: note ? note.interventions || '' : '' });
     var body = UI.field({ label: 'Observações e evolução', type: 'textarea', rows: 6, cls: 'mid', maxlength: 20000, value: note ? note.body || '' : '' });
     var plan = UI.field({ label: 'Plano e próximos passos', type: 'textarea', rows: 2, cls: 'short', maxlength: 4000, value: note ? note.plan || '' : '' });
-    var personal = UI.checkbox({ label: 'Anotação só minha: não entra no prontuário impresso' });
+    var personal = UI.checkbox({ label: 'Anotação só minha: não entra no prontuário impresso', sw: true });
     personal.input.checked = !!(note && note.personal);
     var isDraft = !!(note && note.draft);
     var reviewed = isDraft ? UI.checkbox({ label: 'Já revisei este texto e ele vale como registro' }) : null;

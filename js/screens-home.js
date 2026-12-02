@@ -63,8 +63,8 @@
     return h('div', { class: 'mode-switch' + (compact ? ' compact' : '') }, seg.el);
   };
 
-  function hello(p, sub) {
-    return h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, UI.greeting(p.full_name)), sub ? h('div', { class: 'sub' }, sub) : null));
+  function hello(p, sub, side) {
+    return h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, UI.greeting(p.full_name)), sub ? h('div', { class: 'sub' }, sub) : null), side || null);
   }
 
   /* ---------------------------------------------------------------- acompanhamento dos pacientes (psicologo) */
@@ -90,7 +90,7 @@
   function patientCard(it) {
     var href = '#/pacientes/' + it.record_id;
     if (!it.consent) {
-      return h('a', { class: 'card pt-link', href: href }, h('div', { class: 'pt-head' }, UI.avatar(it.full_name),
+      return h('a', { class: 'card pt-link', href: href }, h('div', { class: 'pt-head' }, UI.avatar(it.full_name, { recordId: it.record_id }),
         h('div', { class: 'who' }, h('b', null, it.full_name), verifyBadge(it), h('span', null, 'Retirou a autorização do diário. Você não vê o check-in.'))));
     }
     var f = UI.frameFor(it.level), last = it.checkins[0];
@@ -101,7 +101,7 @@
       if (last.anxiety != null) vals.push(h('span', { class: 'val' }, 'Ansiedade ', h('b', null, last.anxiety + '/5')));
     }
     return h('a', { class: 'card pt-link', href: href },
-      h('div', { class: 'pt-head' }, UI.avatar(it.full_name, { level: it.level }),
+      h('div', { class: 'pt-head' }, UI.avatar(it.full_name, { level: it.level, recordId: it.record_id }),
         h('div', { class: 'who' }, h('b', null, it.full_name), verifyBadge(it), h('span', null, 'Nível ' + it.level + ', moldura ' + f.name))),
       last ? h('div', { class: 'pt-vals' }, vals) : h('p', { class: 'pt-note mb0' }, 'Sem check-in nos últimos 30 dias.'),
       last ? moodBars(it.checkins) : null,
@@ -192,6 +192,30 @@
       }));
   }
 
+  /* Botão do link de cadastro com um balão explicando (30/11), como o do assistente do paciente: aparece nas 3 primeiras vezes e some sozinho. */
+  var TIP_KEY = 'senso-dica-link';
+  function shareWithTip() {
+    var tip = null, timer = null;
+    function hide() { clearTimeout(timer); if (tip && tip.parentNode) tip.parentNode.removeChild(tip); tip = null; }
+    var btn = h('button', { type: 'button', class: 'invite-share', 'aria-label': 'Compartilhar link de cadastro', onclick: function () { hide(); try { localStorage.setItem(TIP_KEY, '9'); } catch (e) { /* ignore */ } S.shareInvite(); } },
+      UI.svg('share-2', 20), h('span', null, 'Link de cadastro'));
+    var wrap = h('div', { class: 'share-wrap' }, btn);
+    var seen = 0;
+    try { seen = +(localStorage.getItem(TIP_KEY) || 0); } catch (e) { seen = 9; }
+    if (!window.__SENSO_NO_TIPS && seen < 3) {
+      setTimeout(function () {
+        if (!wrap.isConnected || document.querySelector('.jt-ov, .sheet-ov')) return;
+        try { localStorage.setItem(TIP_KEY, String(seen + 1)); } catch (e) { /* ignore */ }
+        tip = h('div', { class: 'share-tip', role: 'status' },
+          h('button', { type: 'button', class: 'share-tip-msg', onclick: function () { hide(); btn.click(); } }, 'Link de cadastro'),
+          h('button', { type: 'button', class: 'share-tip-x', 'aria-label': 'Fechar o aviso', onclick: hide }, UI.svg('x', 14)));
+        wrap.appendChild(tip);
+        timer = setTimeout(hide, 9000);
+      }, 1200);
+    }
+    return wrap;
+  }
+
   S.homeProfessional = function (ctx) {
     var p = ctx.me.profile, pro = ctx.me.professional;
     var ver = pro.verification, verified = ver === 'verified';
@@ -201,8 +225,7 @@
       var tiles = h('div', { class: 'tiles' },
         h('button', { type: 'button', class: 'tile act', onclick: function () { S.patientSheet(null, function (id) { go('#/pacientes/' + id); }); } }, h('span', { class: 'ico-box' }, UI.svg('user-plus', 22)), h('span', { class: 't' }, 'Novo paciente')),
         h('button', { type: 'button', class: 'tile act', onclick: function () { S.newAppointmentSheet({ onDone: function () { refresh(); } }); } }, h('span', { class: 'ico-box' }, UI.svg('calendar-plus', 22)), h('span', { class: 't' }, 'Marcar consulta')))
-      return h('div', null, tiles, h('div', { class: 'group tr-link mt16' }, h('a', { class: 'item', href: '#/transcricao' }, h('span', { class: 'ico-box' }, UI.svg('file-text', 20)),
-        h('span', { class: 'grow' }, h('span', { class: 't' }, 'Transcrições'), h('span', { class: 's' }, 'Consultas e anotações de voz em texto')), UI.svg('chevron-right', 18))));
+      return tiles;
     }
 
     function draw(D) {
@@ -222,15 +245,13 @@
       var later = D.view.appointments.filter(function (a) { return a.status === 'scheduled' && UI.dt.dayOf(a.starts_at) > t; }).slice(0, 3);
       var todayContent = todays.length
         ? h('div', { class: 'group' }, todays.map(function (a) { return S.apptRow(a, refresh); }))
-        : h('div', { class: 'card home-empty' },
+        : h('a', { class: 'card home-empty', href: '#/agenda?d=' + t, 'aria-label': 'Agenda livre hoje. Abrir a agenda do dia' },
           h('span', { class: 'ico-box' }, UI.svg('calendar-check', 20)),
-          h('div', null,
+          h('div', { class: 'grow' },
             h('b', null, 'Agenda livre hoje'),
-            h('p', { class: 'muted mb0' }, later.length
-              ? 'A próxima consulta é ' + UI.dt.whenLabel(later[0].starts_at) + ', com ' + later[0].full_name + '.'
-              : 'Quando houver consultas, elas aparecem aqui.')));
+            later.length ? h('p', { class: 'muted mb0' }, 'Próxima: ' + UI.dt.whenLabel(later[0].starts_at) + ', ' + later[0].full_name) : null), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
       var left = h('div', { class: 'home-pro-column primary' },
-        h('section', { class: 'home-section' }, h('div', { class: 'group-title' }, 'Hoje'), todayContent),
+        h('section', { class: 'home-section' }, h('div', { class: 'group-title row-title' }, h('span', null, 'Hoje'), todays.length ? h('a', { class: 'linkbtn small', href: '#/agenda?d=' + t }, 'Ver o dia') : null), todayContent),
         later.length ? h('section', { class: 'home-section' }, h('div', { class: 'group-title' }, 'Próximas consultas'), h('div', { class: 'group' }, later.map(function (a) {
           return h('a', { class: 'item', href: '#/agenda?d=' + UI.dt.dayOf(a.starts_at) }, h('span', { class: 'ico-box' }, UI.svg('calendar-check', 20)),
             h('span', { class: 'grow' }, h('span', { class: 't' }, a.full_name), h('span', { class: 's' }, UI.dt.whenLabel(a.starts_at))), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
@@ -239,13 +260,9 @@
 
       var bc = S.birthdayCard ? S.birthdayCard(D.births) : null;
       var ck = proChecklist(ctx, { hasPatients: D.patients.length > 0, bookingOn: D.booking });
-      /* com pacientes, o link de cadastro vira uma linha só (copiar); sem pacientes, o cartão completo ajuda a começar */
-      var invite = D.patients.length ? h('section', { class: 'home-section' }, S.inviteMini())
-        : h('section', { class: 'home-section' }, h('div', { class: 'group-title' }, 'Convide pacientes'), S.inviteCard());
       var right = h('div', { class: 'home-pro-column secondary' },
         h('section', { class: 'home-section' }, h('div', { class: 'group-title' }, 'Acompanhamento dos pacientes'), S.patientsOverview(D.overview, { limit: 3, moreHref: '#/pacientes' })),
         bc ? h('section', { class: 'home-section' }, bc) : null,
-        invite,
         ck ? h('section', { class: 'home-section' }, h('div', { class: 'group-title' }, 'Primeiros passos'), ck) : null);
       if (alerts.childNodes.length) holder.appendChild(alerts);
       holder.appendChild(h('div', { class: 'home-pro-grid' }, left, right));
@@ -261,8 +278,6 @@
       holder.appendChild(h('div', { class: 'group-title' }, 'Pacientes'));
       holder.appendChild(h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('lock', 20)),
         h('span', null, h('span', { class: 't' }, 'Acompanhar pacientes e agenda'), h('span', { class: 's' }, 'Libera quando o seu CRP for confirmado')))));
-      holder.appendChild(h('div', { class: 'group-title' }, 'Link de cadastro'));
-      holder.appendChild(S.inviteCard());
       var ck = proChecklist(ctx, {});
       if (ck) { holder.appendChild(h('div', { class: 'group-title' }, 'Primeiros passos')); holder.appendChild(ck); }
     }
@@ -271,7 +286,8 @@
       hello(p, [h('span', null, 'CRP ' + pro.crp_region + '/' + pro.crp_number),
         S.planTag(ctx),
         verified ? h('span', { class: 'badge ok' }, UI.svg('badge-check', 14), 'CRP verificado')
-          : h('span', { class: 'badge ' + (ver === 'pending' ? 'warn' : 'bad') }, ver === 'pending' ? 'CRP em análise' : (ver === 'suspended' ? 'Acesso suspenso' : 'CRP não confirmado'))]),
+          : h('span', { class: 'badge ' + (ver === 'pending' ? 'warn' : 'bad') }, ver === 'pending' ? 'CRP em análise' : (ver === 'suspended' ? 'Acesso suspenso' : 'CRP não confirmado'))],
+        shareWithTip()),
       verified ? null : S.crpNotice(ver),
       API.mode === 'demo' && ver === 'pending' ? UI.notice('warn', h('span', null, 'Modo demonstração. ', h('button', { type: 'button', class: 'linkbtn', onclick: function () { API.demoVerify().then(refresh); } }, 'Simular a verificação do CRP'))) : null,
       S.mfaTip(ctx),
@@ -330,10 +346,11 @@
       /* "Preciso de ajuda" já fica sempre a vista na moldura: não repete aqui */
       return tiles.length ? h('div', { class: 'tiles' }, tiles) : null;
     }
-    /* O Lab saiu da barra de baixo e mora aqui */
+    /* O Lab saiu da barra de baixo e mora aqui, logo depois do humor (30/11: no site ele ficava escondido no fim da página) */
     function labRow() {
-      return h('div', { class: 'group' }, h('a', { class: 'item', href: '#/lab' }, h('span', { class: 'ico-box' }, UI.svg('flask-conical', 20)),
-        h('span', { class: 'grow' }, h('span', { class: 't' }, 'Lab'), h('span', { class: 's' }, 'Games, relaxar, emoções e hábitos. Só seu.')), h('span', { class: 'chev' }, UI.svg('chevron-right', 18))));
+      return h('a', { class: 'cta-card lab-cta', href: '#/lab' }, h('span', { class: 'ico-box' }, UI.svg('flask-conical', 22)),
+        h('div', { class: 'grow' }, h('div', { class: 't' }, 'Lab'), h('div', { class: 's' }, 'Games, relaxar, emoções e hábitos. Só seu.')),
+        h('span', { class: 'btn auto sm' }, 'Abrir'));
     }
 
     function draw() {
@@ -354,10 +371,10 @@
           h('div', { class: 'grow' }, h('div', { class: 't' }, 'Seu diário'), h('div', { class: 's' }, 'Registre como você está.')),
           h('a', { class: 'btn auto sm', href: '#/diario' }, 'Começar')));
       }
+      holder.appendChild(labRow());
       holder.appendChild(S.levelCard(D.prog));
       var q = quick();
       if (q) { holder.appendChild(h('div', { class: 'group-title' }, 'Atalhos')); holder.appendChild(q); }
-      holder.appendChild(labRow());
     }
     function reload() {
       return load().then(draw).catch(function (e) { Diag.error('home-paciente', e); clear(holder); holder.appendChild(UI.notice('bad', 'Não foi possível carregar agora. Atualize a página.')); });
@@ -483,7 +500,7 @@
     return null;
   }
 
-  S.account = function (ctx) {
+  S.account = function (ctx, section) {
     var me = ctx.me, p = me.profile, pro = me.professional, isPro = p.role === 'professional';
 
     /* perfil */
@@ -491,7 +508,10 @@
     if (!isPro) {
       API.progress().then(function (pr) { levelHolder.appendChild(S.levelCard(pr, { total: true })); }).catch(function () { /* sem nivel, sem problema */ });
     }
-    var head = h('div', { class: 'hello' }, UI.avatar(p.full_name, { size: 'lg', level: !isPro && ctx.progress ? ctx.progress.level : null }),
+    /* foto de perfil: tocar no avatar troca a foto (30/11) */
+    var photoBtn = h('button', { type: 'button', class: 'avatar-edit', 'aria-label': 'Trocar a foto de perfil', onclick: function () { if (window.Photos) Photos.quickPick({ id: p.id, name: p.full_name }); } },
+      UI.avatar(p.full_name, { size: 'lg', userId: p.id, level: !isPro && ctx.progress ? ctx.progress.level : null }));
+    var head = h('div', { class: 'hello' }, photoBtn,
       h('div', { class: 'grow' }, h('div', { class: 'name-big' }, p.full_name), h('div', { class: 'sub' }, p.email),
         isPro && S.planTag(ctx) ? h('div', { class: 'mt8' }, S.planTag(ctx)) : null));
 
@@ -559,9 +579,40 @@
     /* so no app do celular: bloqueio por PIN e lembretes de consulta */
     var device = S.deviceGroup ? S.deviceGroup(ctx) : null;
 
-    /* preferencias */
-    var theme = UI.segmented({ label: 'Tema', value: (window.Theme && window.Theme.get()) || 'auto', options: [['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Escuro']], onChange: function (v) { if (window.Theme) window.Theme.set(v); } });
-    var aparencia = h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('palette', 20)), h('span', { class: 't' }, 'Tema'), theme.el));
+    /* preferencias (refeita em 01/12): tema e cor como cartões com prévia; nome embaixo de cada cor */
+    function pickTile(o) {
+      return h('button', { type: 'button', role: 'radio', class: 'pick-tile ' + (o.cls || ''), 'data-k': o.k, 'aria-label': o.label, onclick: o.onclick },
+        o.art, h('span', { class: 'pick-name' }, o.name), h('span', { class: 'pick-check', 'aria-hidden': 'true' }, UI.svg('check', 14)));
+    }
+    function check(group, cur) { Array.prototype.forEach.call(group.children, function (b) { b.setAttribute('aria-checked', b.getAttribute('data-k') === cur ? 'true' : 'false'); }); }
+    var themeGrid = h('div', { class: 'pick-grid three', role: 'radiogroup', 'aria-label': 'Tema' });
+    [['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Escuro']].forEach(function (x) {
+      themeGrid.appendChild(pickTile({ k: x[0], label: x[1], cls: 'theme-tile', name: x[1],
+        art: h('span', { class: 'theme-art t-' + x[0], 'aria-hidden': 'true' }, h('i', { class: 'bar' }), h('i', { class: 'l1' }), h('i', { class: 'l2' }), h('i', { class: 'dot' })),
+        onclick: function () { if (window.Theme) Theme.set(x[0]); check(themeGrid, x[0]); } }));
+    });
+    check(themeGrid, (window.Theme && Theme.get()) || 'auto');
+    var aparencia = h('div', { class: 'pref-card' }, h('div', { class: 'pref-h' }, UI.svg('sun-moon', 18), 'Tema'), themeGrid);
+    var corCard = null;
+    if (window.Accent) {
+      var SECOND = { verde: '#3fa37f', petroleo: '#3f9bb5', ametista: '#8f74d6', coral: '#e57f69', grafite: '#6c7f8d' };
+      var accGrid = h('div', { class: 'pick-grid five', role: 'radiogroup', 'aria-label': 'Cor do app' });
+      Accent.list.forEach(function (x) {
+        var art = h('span', { class: 'acc-art', 'aria-hidden': 'true' });
+        art.style.background = 'linear-gradient(135deg, ' + Accent.color(x[0]) + ' 0%, ' + Accent.color(x[0]) + ' 50%, ' + SECOND[x[0]] + ' 100%)';
+        var parts = x[1].split(' ');
+        accGrid.appendChild(pickTile({ k: x[0], label: x[1], cls: 'acc-tile', art: art,
+          name: [h('b', null, parts[0]), h('span', null, parts.slice(1).join(' '))],
+          onclick: function () { Accent.set(x[0]); check(accGrid, x[0]); } }));
+      });
+      check(accGrid, Accent.get());
+      corCard = h('div', { class: 'pref-card' }, h('div', { class: 'pref-h' }, UI.svg('palette', 18), 'Cor do app'), accGrid);
+    }
+    var joyGroup = null;
+    if (isPro && !adminMode && window.Joystick && Joystick.available()) {
+      var joyT = UI.toggle({ value: Joystick.enabled(), label: 'Bolinha de atalhos', onChange: function (v) { Joystick.setEnabled(v); UI.toast(v ? 'Bolinha ligada.' : 'Bolinha desligada.', 'circle-check'); } });
+      joyGroup = h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('sliders-horizontal', 20)), h('span', { class: 'grow t' }, 'Bolinha de atalhos'), joyT.el));
+    }
 
     /* privacidade */
     var diag = UI.toggle({ value: false, label: 'Enviar informações técnicas ao suporte', onChange: function (v) {
@@ -628,26 +679,37 @@
 
     var sair = UI.button('Sair da conta', { variant: 'ghost', icon: 'log-out', onclick: function () { API.signOut().then(function () { go('#/entrar'); }); } });
 
-    /* abas: Perfil (dados, seguranca, privacidade) e Conquistas (individuais, so da propria pessoa) */
-    var perfil = h('div', { id: 'aba-perfil' }, head, levelHolder,
-      atalhosGroup,
-      dados,
-      h('div', { class: 'group-title' }, 'Segurança'), seguranca,
-      device ? h('div', { class: 'group-title' }, 'Neste celular') : null, device,
-      h('div', { class: 'group-title' }, 'Aparência'), aparencia,
-      h('div', { class: 'group-title' }, 'Privacidade'), privacidade,
-      h('div', { class: 'group-title' }, 'Zona de risco'), apagar,
-      h('div', { class: 'row-actions' }, sair));
-    var conquistas = h('div', { id: 'aba-conquistas', class: 'hide' });
-    var loaded = false;
-    var tabs = UI.segmented({ label: 'Seções da conta', value: 'perfil', options: [['perfil', 'Perfil'], ['conquistas', 'Conquistas']], onChange: function (v) {
-      perfil.classList.toggle('hide', v !== 'perfil');
-      conquistas.classList.toggle('hide', v !== 'conquistas');
-      if (v === 'conquistas' && !loaded) { loaded = true; conquistas.appendChild(S.achievements(ctx)); }
-    } });
+    /* Conta em submenus (pedido do Luis em 26/11): na tela principal so o essencial; cada assunto abre a propria tela (#/conta/<secao>). */
     var modo = ctx.admin ? h('div', { class: 'mode-card' }, h('div', { class: 'group-title' }, 'Modo de teste (só a sua conta vê)'),
       h('p', { class: 'small muted mb8' }, 'Veja o portal como Administrador, Psicólogo(a) ou Paciente. No modo Paciente a conta vira de paciente de verdade, e o app do celular avisa até você voltar para Psicólogo(a) ou Administrador.'),
       S.modeSwitch(ctx, false)) : null;
-    return S.shell(ctx, 'conta', [h('h1', { class: 'mb16' }, 'Conta'), modo, tabs.el, perfil, conquistas]);
+    var SECOES = {
+      dados: ['Meus dados', function () { return [dados]; }],
+      atendimento: ['Atendimento', function () { return [h('div', { class: 'group' }, atalhos.filter(function (n) { return n.getAttribute('href') !== '#/suporte'; }))]; }],
+      seguranca: ['Segurança', function () { return [seguranca]; }],
+      preferencias: ['Preferências', function () { return [aparencia, corCard].concat(joyGroup ? [h('div', { class: 'group-title' }, 'Atalhos'), joyGroup] : []).concat(device ? [h('div', { class: 'group-title' }, 'Neste celular'), device] : []); }],
+      privacidade: ['Privacidade e dados', function () { return [privacidade, h('div', { class: 'group-title' }, 'Zona de risco'), apagar]; }],
+      conquistas: ['Conquistas', function () { return [levelHolder, S.achievements(ctx)]; }],
+      teste: ['Modo de teste', function () { return [modo]; }]
+    };
+    var sec = SECOES[section] && (section !== 'teste' || ctx.admin) && (section !== 'conquistas' || !isPro || !adminMode) && (section !== 'atendimento' || (isPro && !adminMode)) ? section : null;
+    if (sec) {
+      return S.shell(ctx, 'conta', [UI.backLink('#/conta', 'Conta'), h('h1', { class: 'mb16' }, SECOES[sec][0])].concat(SECOES[sec][1]()));
+    }
+    var rows = [linkRow('user', 'Meus dados', '#/conta/dados')];
+    if (isPro && !adminMode) {
+      rows.push(linkRow('heart-pulse', 'Saúde', '#/saude', 'Sua nota e a carga de trabalho'));
+      rows.push(linkRow('message-circle', 'Atendimento', '#/conta/atendimento', 'WhatsApp, link e avaliações'));
+      rows.push(linkRow('trophy', 'Conquistas', '#/conta/conquistas'));
+    } else if (!isPro) {
+      rows.push(atalhos[0]);
+      rows.push(linkRow('trophy', 'Conquistas', '#/conta/conquistas'));
+    }
+    rows.push(linkRow('shield-check', 'Segurança', '#/conta/seguranca', canMfa && !enrolled ? 'Ative a verificação em duas etapas' : null));
+    rows.push(linkRow('palette', 'Preferências', '#/conta/preferencias'));
+    rows.push(linkRow('lock', 'Privacidade e dados', '#/conta/privacidade'));
+    rows.push(linkRow('life-buoy', 'Suporte', '#/suporte'));
+    if (ctx.admin) rows.push(linkRow('flask-conical', 'Modo de teste', '#/conta/teste', 'Só a sua conta vê'));
+    return S.shell(ctx, 'conta', [h('h1', { class: 'mb16' }, 'Conta'), head, h('div', { class: 'group' }, rows), h('div', { class: 'row-actions' }, sair)]);
   };
 })();

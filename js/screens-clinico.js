@@ -388,9 +388,9 @@
     var start = UI.field({ label: 'Início', type: 'date', optional: true, min: '1900-01-01', value: doc ? d.start || '' : today });
     var review = UI.field({ label: 'Revisar em', type: 'date', optional: true, min: '1900-01-01', value: doc ? d.review || '' : UI.dt.addDays(today, 14) });
     var guidance = UI.field({ label: 'Orientações para o paciente', type: 'textarea', rows: 3, cls: 'short', optional: true, maxlength: 4000, value: src.guidance || '' });
-    var mood = UI.checkbox({ label: 'Incluir linha de humor do dia no quadro impresso' });
+    var mood = UI.checkbox({ label: 'Incluir linha de humor do dia no quadro impresso', sw: true });
     mood.input.checked = doc ? !!d.mood_line : false;
-    var urgent = UI.checkbox({ label: 'Incluir aviso de ajuda urgente (CVV 188 e SAMU 192)' });
+    var urgent = UI.checkbox({ label: 'Incluir aviso de ajuda urgente (CVV 188 e SAMU 192)', sw: true });
     urgent.input.checked = doc ? !!d.urgent : true;
     var blocks = [], holder = h('div', { class: 'plan-items' });
     function addBlock(it) {
@@ -450,7 +450,6 @@
 
   function planChooser(R, reload) {
     var sh = UI.sheet({ title: 'Começar por um modelo', wide: true, content: [
-      h('p', { class: 'muted' }, 'Escolha um ponto de partida e ajuste ao que você combinou com o paciente.'),
       h('div', { class: 'group' }, C.PLAN_MODELS.map(function (m) {
         return h('button', { type: 'button', class: 'item', onclick: function () { sh.close('swap'); planEditor(R, { model: m }, reload); } },
           h('span', { class: 'ico-box' }, UI.svg(m.id === 'branco' ? 'plus' : 'list-checks', 20)),

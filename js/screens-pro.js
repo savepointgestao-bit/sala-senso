@@ -35,18 +35,17 @@
   }
 
   /* ---------------------------------------------------------------- cadastro: novo paciente e edição
-     rec = item de pro.patients() ou do relatório; vazio = novo. onSaved(id, isNew). prefill = { name, phone } para um cadastro novo (vindo da lista de espera). */
+     rec = item de pro.patients() ou do relatório; vazio = novo. onSaved(id, isNew). prefill = { name, phone, email, birth, guardian_name, guardian_phone } para um cadastro novo (vindo da lista de espera). */
   S.patientSheet = function (rec, onSaved, prefill) {
     prefill = prefill || {};
     var isNew = !rec, linked = !!(rec && rec.linked);
     var today = UI.today();
     var name = UI.field({ label: 'Nome completo', required: true, autocapitalize: 'words', maxlength: 120, value: rec ? rec.full_name : (prefill.name || '') });
-    var email = UI.field({ label: 'E-mail', type: 'email', required: true, inputmode: 'email', maxlength: 200, value: rec ? rec.email || '' : '',
-      hint: 'Obrigatório. Se o paciente criar uma conta com esse e-mail, ela se junta a este cadastro.' });
-    var phone = UI.phoneField({ label: 'Celular', optional: true, value: rec ? rec.phone || '' : (prefill.phone || ''), hint: 'Pode deixar em branco se a pessoa não tem celular.' });
-    var birth = UI.field({ label: 'Data de nascimento', type: 'date', required: true, max: today, min: '1900-01-01', value: rec ? rec.birth_date || '' : '', hint: 'Para lembrarmos do aniversário.' });
-    var gName = UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120, value: rec ? rec.guardian_name || '' : '' });
-    var gPhone = UI.phoneField({ label: 'Celular do responsável', required: true, value: rec ? rec.guardian_phone || '' : '' });
+    var email = UI.field({ label: 'E-mail', type: 'email', required: true, inputmode: 'email', maxlength: 200, value: rec ? rec.email || '' : (prefill.email || '') });
+    var phone = UI.phoneField({ label: 'Celular', optional: true, value: rec ? rec.phone || '' : (prefill.phone || '') });
+    var birth = UI.field({ label: 'Data de nascimento', type: 'date', required: true, max: today, min: '1900-01-01', value: rec ? rec.birth_date || '' : (prefill.birth || '') });
+    var gName = UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120, value: rec ? rec.guardian_name || '' : (prefill.guardian_name || '') });
+    var gPhone = UI.phoneField({ label: 'Celular do responsável', required: true, value: rec ? rec.guardian_phone || '' : (prefill.guardian_phone || '') });
     var minorBox = h('div', { class: 'hide minor-box' },
       UI.notice('info', h('span', null, h('b', null, 'Menor de 18 anos. '), 'Guarde o contato de um responsável. Depois, na ficha, registre que ele(a) autorizou o atendimento.')), gName.el, gPhone.el);
     function isMinor() { var a = UI.ageFrom(birth.value()); return a !== null && a >= 0 && a < 18; }
@@ -110,7 +109,7 @@
   S.birthdayCard = birthdayCard;
 
   /* ---------------------------------------------------------------- lista de pacientes */
-  var FILTERS = [['all', 'Todos'], ['verify', 'Por conferir'], ['minor', 'Menores'], ['nolink', 'Sem conta'], ['paused', 'Em pausa'], ['closed', 'Encerrados'], ['moved', 'Transferidos']];
+  var FILTERS = [['all', 'Todos'], ['verify', 'Por conferir'], ['minor', 'Menores'], ['nolink', 'Sem conta'], ['paused', 'Em pausa'], ['alta', 'Alta'], ['closed', 'Encerrados'], ['moved', 'Transferidos']];
 
   function patientRow(p) {
     var ms = [];
@@ -120,7 +119,7 @@
     if (p.last_mood_day) ms.push(meta('smile', 'Humor: ' + rel(p.last_mood_day)));
     if (!ms.length) ms.push(meta('calendar', 'Sem consultas ainda'));
     return h('a', { class: 'card pt-item', href: '#/pacientes/' + p.record_id },
-      UI.avatar(p.social_name || p.full_name),
+      UI.avatar(p.social_name || p.full_name, { recordId: p.record_id }),
       h('div', { class: 'grow' }, h('div', { class: 'pt-name' }, p.social_name || p.full_name), h('div', { class: 'row-gap' }, badges(p)), h('div', { class: 'metas' }, ms)),
       h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
   }
@@ -137,9 +136,10 @@
       return node;
     }
     var all = [], births = [], reqs = [], wait = [], transfers = { incoming: [], outgoing: [] }, filter = FILTERS.some(function (f) { return f[0] === (q && q.f); }) || (q && q.f) === 'wait' ? q.f : 'all', term = '';
-    var listBox = h('div', { 'aria-live': 'polite' }), chips = h('div', { class: 'chips patient-filters', role: 'group', 'aria-label': 'Filtrar pacientes' });
+    var listBox = h('div', { 'aria-live': 'polite' }), chips = h('div', { class: 'patient-filters' });
     var search = UI.field({ label: 'Buscar paciente', type: 'search', placeholder: 'Nome, e-mail ou celular', maxlength: 80 });
-    search.input.addEventListener('input', function () { term = plain(search.value()); drawList(); });
+    function onSearch() { var t = plain(search.input.value); if (t === term) return; term = t; drawList(); }
+    ['input', 'keyup', 'search', 'change', 'compositionend'].forEach(function (ev) { search.input.addEventListener(ev, onSearch); });   /* teclado do Android nem sempre manda 'input' */
 
     function isMoved(p) { return !!p.transferred_at; }
     function inFilter(p, k) {
@@ -149,7 +149,8 @@
       if (k === 'minor') return !!p.minor;
       if (k === 'nolink') return !p.linked;
       if (k === 'paused') return p.status === 'paused';
-      if (k === 'closed') return p.status === 'discharged' || p.status === 'dropped' || p.status === 'referred';
+      if (k === 'alta') return p.status === 'discharged';
+      if (k === 'closed') return p.status === 'dropped' || p.status === 'referred';
       return true;
     }
     function matches(p) {
@@ -157,14 +158,32 @@
       if (!term) return true;
       return plain(p.full_name + ' ' + (p.social_name || '') + ' ' + (p.email || '') + ' ' + UI.digits(p.phone)).indexOf(term) >= 0 || (UI.digits(term) && UI.digits(p.phone).indexOf(UI.digits(term)) >= 0);
     }
-    function drawChips() {
-      clear(chips);
+    /* filtros (01/12): um botão "Filtros" abre a lista para escolher; na tela fica só o botão */
+    function filterOpts() {
+      var out = [];
       FILTERS.forEach(function (f) {
         var n = all.filter(function (p) { return inFilter(p, f[0]); }).length;
-        if (f[0] !== 'all' && f[0] !== filter && !n) return;
-        chips.appendChild(h('button', { type: 'button', class: 'chip', 'aria-pressed': filter === f[0] ? 'true' : 'false', onclick: function () { filter = f[0]; drawChips(); drawList(); } }, f[1] + (f[0] === 'all' ? '' : ' (' + n + ')')));
+        if (f[0] !== 'all' && f[0] !== 'alta' && f[0] !== filter && !n) return;
+        out.push([f[0], f[1], f[0] === 'all' ? null : n]);
       });
-      chips.appendChild(h('button', { type: 'button', class: 'chip', 'data-filter': 'wait', 'aria-pressed': filter === 'wait' ? 'true' : 'false', onclick: function () { filter = 'wait'; drawChips(); drawList(); } }, 'Lista de espera (' + wait.length + ')'));
+      out.push(['wait', 'Lista de espera', wait.length]);
+      return out;
+    }
+    function openFilters() {
+      var sh, rows = filterOpts().map(function (o) {
+        var on = o[0] === filter;
+        return h('button', { type: 'button', class: 'item pick-row', role: 'radio', 'aria-checked': on ? 'true' : 'false', 'data-filter': o[0], onclick: function () { sh.close('pick'); filter = o[0]; drawChips(); drawList(); } },
+          h('span', { class: 'grow t' }, o[1]), o[2] == null ? null : h('span', { class: 'pick-n' }, String(o[2])), h('span', { class: 'pick-dot', 'aria-hidden': 'true' }));
+      });
+      sh = UI.sheet({ title: 'Filtros', page: true, content: h('div', { class: 'group pick-list', role: 'radiogroup', 'aria-label': 'Filtros' }, rows) });
+    }
+    function drawChips() {
+      clear(chips);
+      var cur = filterOpts().filter(function (o) { return o[0] === filter; })[0];
+      var active = filter !== 'all';
+      chips.appendChild(h('button', { type: 'button', class: 'filter-btn' + (active ? ' on' : ''), 'aria-haspopup': 'dialog', 'aria-label': 'Filtros' + (active && cur ? ': ' + cur[1] : ''), onclick: openFilters },
+        UI.svg('sliders-horizontal', 18), h('span', null, active && cur ? cur[1] + (cur[2] != null ? ' (' + cur[2] + ')' : '') : 'Filtros')));
+      if (active) chips.appendChild(h('button', { type: 'button', class: 'filter-clear', 'aria-label': 'Limpar filtro', onclick: function () { filter = 'all'; drawChips(); drawList(); } }, UI.svg('x', 16)));
     }
     function loadWait() { return API.pro.waitlist().then(function (w) { wait = w; drawChips(); drawList(); }).catch(function (e) { Diag.error('lista-de-espera', e); UI.toast(UI.errorText(e)); }); }
     function drawList() {
@@ -174,11 +193,17 @@
         if (a.verified !== b.verified) return a.verified ? 1 : -1;
         return a.full_name.localeCompare(b.full_name, 'pt-BR');
       });
-      if (!rows.length) {
+      /* buscando em Todos, quem está na lista de espera também aparece (30/11) */
+      var waitHits = term && filter === 'all' ? S.waitlistMatches(wait, term) : [];
+      if (!rows.length && !waitHits.length) {
         listBox.appendChild(UI.empty('search', 'Ninguém por aqui', term || filter !== 'all' ? 'Nenhum paciente com esse filtro. Limpe a busca para ver todos.' : ''));
         return;
       }
       rows.forEach(function (p) { listBox.appendChild(patientRow(p)); });
+      if (waitHits.length) {
+        listBox.appendChild(h('div', { class: 'group-title mt16' }, 'Na lista de espera'));
+        listBox.appendChild(S.waitlistView(waitHits, '', loadWait, { bare: true }));
+      }
     }
     function draw() {
       clear(holder);
@@ -248,7 +273,7 @@
       var wa = R.phone ? UI.waLink(R.phone, 'Olá, ' + UI.firstName(R.full_name) + '. Aqui é ' + UI.firstName(ctx.me.profile.full_name) + '.') : null;
       var bits = [R.social_name ? 'Nome no cadastro: ' + R.full_name : '', ageText(R.birth_date), R.email].filter(Boolean).join(' · ');
       return h('section', { class: 'card pt-header' },
-        h('div', { class: 'invite-who' }, UI.avatar(R.social_name || R.full_name, { size: 'lg', level: R.level }),
+        h('div', { class: 'invite-who' }, UI.avatar(R.social_name || R.full_name, { size: 'lg', level: R.level, recordId: R.record_id }),
           h('div', { class: 'grow' }, h('h1', { class: 'mb0' }, R.social_name || R.full_name), bits ? h('div', { class: 'muted small' }, bits) : null, h('div', { class: 'row-gap mt8' }, badges(R, true)))),
         R.transferred_at ? h('div', { class: 'mt16' }, UI.notice('info', 'Transferido' + (R.transferred_to_name ? ' para ' + R.transferred_to_name : '') + ' em ' + UI.fmtDate(UI.dt.dayOf(R.transferred_at)) + '. O cadastro fica aqui só para você consultar.'))
         : h('div', { class: 'btn-row mt16' },
@@ -276,7 +301,7 @@
     /* ------ resumo: humor */
     /* Vincular a conta: pelo celular do cadastro (o paciente aceita) ou pelo link de cadastro (você aceita). */
     function linkCard() {
-      var box = h('section', { class: 'card' }, h('h2', null, R.linked ? 'Vínculo com a conta' : 'Este paciente ainda não tem conta ligada a você'));
+      var box = h('section', { class: 'card' }, h('h2', null, R.linked ? 'Vínculo com a conta' : 'Paciente sem conta no Senso'));
       if (R.transferred_at) { box.appendChild(h('p', { class: 'muted mb0' }, 'Este paciente foi transferido. Para acompanhar de novo, o colega ou o próprio paciente precisa pedir o vínculo.')); return box; }
       if (R.linked) {
         box.appendChild(h('p', { class: 'muted' }, 'Ao desvincular, você deixa de ver o humor e os textos compartilhados. O cadastro fica com você.'));
@@ -288,7 +313,6 @@
         } }, 'Desvincular conta'));
         return box;
       }
-      box.appendChild(h('p', { class: 'muted' }, 'Com a conta no Senso, você acompanha o humor dele(a) e ele(a) marca consultas por aqui. Quem vincula é você.'));
       var out = h('div', { 'aria-live': 'polite' });
       if (X.linkReq) {
         var cancel = h('button', { type: 'button', class: 'linkbtn small danger-link', onclick: function () {
@@ -472,9 +496,30 @@
           h('div', { class: 'item flat mt16' }, h('span', null, h('span', { class: 't' }, 'Autorização do responsável'), h('span', { class: 's' }, 'Marque quando ele(a) autorizar.')), auth.el)));
       }
       if (!R.transferred_at) {
+        /* alta e excluir (30/11) */
+        var nm = UI.firstName(R.social_name || R.full_name);
+        var altaBtn = R.status === 'discharged' ? null : h('button', { type: 'button', class: 'btn ghost auto sm', onclick: function () {
+          UI.confirmBox({ title: 'Dar alta para ' + nm + '?', ok: 'Dar alta' }).then(function (yes) {
+            if (!yes) return;
+            API.pro.setStatus(R.record_id, 'discharged').then(function () { UI.toast('Alta registrada.', 'circle-check'); load(); })
+              .catch(function (e) { Diag.error('alta', e); UI.toast(UI.errorText(e)); });
+          });
+        } }, UI.svg('circle-check', 16), 'Dar alta');
+        var delBtn = h('button', { type: 'button', class: 'btn ghost auto sm danger-link', onclick: function () {
+          var typed = UI.field({ label: 'Digite EXCLUIR para confirmar', maxlength: 10, autocapitalize: 'characters' });
+          UI.confirmBox({ title: 'Excluir ' + nm + '?', danger: true, ok: 'Excluir para sempre', cancel: 'Manter',
+            text: 'Apaga o cadastro, as consultas, a ficha, as evoluções e os documentos. Não dá para desfazer. O CFP pede guardar o prontuário por pelo menos 5 anos.',
+            node: typed.el }).then(function (yes) {
+            if (!yes) return;
+            if (typed.value().trim().toUpperCase() !== 'EXCLUIR') { UI.toast('Não excluí: faltou digitar EXCLUIR.'); return; }
+            API.pro.deletePatient(R.record_id).then(function () { UI.toast('Paciente excluído(a).', 'circle-check'); location.hash = '#/pacientes'; })
+              .catch(function (e) { Diag.error('excluir-paciente', e); UI.toast(UI.errorText(e)); });
+          });
+        } }, UI.svg('trash-2', 16), 'Excluir paciente');
         box.appendChild(h('section', { class: 'card' }, h('h2', null, 'Situação do paciente'),
           h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, S.statusBadge(R.status || 'active'))),
-            h('button', { type: 'button', class: 'btn ghost auto sm', onclick: function () { S.statusSheet(R, load); } }, 'Mudar'))));
+            h('button', { type: 'button', class: 'btn ghost auto sm', onclick: function () { S.statusSheet(R, load); } }, 'Mudar')),
+          h('div', { class: 'btn-row mt8' }, altaBtn, delBtn)));
       }
       if (F) S.fichaCards(R, F, function () { S.fichaSheet(R, F, load); }).forEach(function (n) { box.appendChild(n); });
       box.appendChild(linkCard());

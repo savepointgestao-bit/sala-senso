@@ -115,9 +115,10 @@
 
   function checkbox(o) {
     var id = o.id || nextId('c');
-    var input = h('input', { type: 'checkbox', id: id, name: o.name || id });
+    /* o.sw: opção de ligar/desligar com a chave de celular (30/11); aceites e declarações continuam como caixinha */
+    var input = h('input', { type: 'checkbox', id: id, name: o.name || id, role: o.sw ? 'switch' : null });
     var errEl = h('div', { class: 'err hide', role: 'alert' });
-    var el = h('div', { class: 'field' }, h('label', { class: 'check', for: id }, input, h('span', null, o.label)), errEl);
+    var el = h('div', { class: 'field' }, h('label', { class: 'check' + (o.sw ? ' as-switch' : ''), for: id }, o.sw ? null : input, h('span', { class: o.sw ? 'grow' : null }, o.label), o.sw ? input : null), errEl);
     input.addEventListener('change', function () { errEl.classList.add('hide'); });
     return { el: el, input: input, checked: function () { return input.checked; },
       setError: function (m) { errEl.textContent = m; errEl.classList.remove('hide'); } };
@@ -270,7 +271,9 @@
   function avatar(name, o) {
     o = o || {};
     var size = o.size ? ' ' + o.size : '';
-    var inner = h('span', { class: 'avatar' + size, 'aria-hidden': 'true' }, o.text != null ? o.text : initials(name));
+    var ini = o.text != null ? o.text : initials(name);
+    /* foto de perfil: Photos.fill() troca as iniciais pela foto (userId = conta, recordId = cadastro do paciente) */
+    var inner = h('span', { class: 'avatar' + size, 'aria-hidden': 'true', 'data-photo-user': o.userId || null, 'data-photo-rec': o.recordId || null, 'data-initials': o.userId || o.recordId ? ini : null }, ini);
     var f = o.frameKey ? FRAMES.filter(function (x) { return x.key === o.frameKey; })[0] : (o.level != null ? frameFor(o.level) : null);
     if (!f) return inner;
     return h('span', { class: 'avatar-frame f-' + f.key + size, role: 'img', 'aria-label': o.label || ('Moldura ' + f.name) }, inner);

@@ -59,7 +59,7 @@
         clear(holder); holder.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível montar o relatório agora. Tente de novo.')));
       });
     }
-    return S.shell(ctx, 'saude', [h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, 'Saúde'),
+    return S.shell(ctx, 'conta', [UI.backLink('#/conta', 'Conta'), h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, 'Saúde'),
       h('div', { class: 'sub' }, 'Como está o seu consultório e a sua carga de trabalho'))), holder]);
   };
 

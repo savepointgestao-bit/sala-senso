@@ -38,7 +38,7 @@
       var waiting = contact && contact.verified === false;
       var open = contact && contact.booking_enabled && !waiting;
       return h('section', { class: 'card pro-card', 'aria-label': x.name },
-        h('div', { class: 'invite-who' }, UI.avatar(x.name, { size: 'lg' }),
+        h('div', { class: 'invite-who' }, UI.avatar(x.name, { size: 'lg', userId: x.professional_id }),
           h('div', { class: 'grow' }, h('b', null, x.name), h('div', { class: 'muted small' }, crp(x)), h('div', { class: 'mt8' }, x.verified ? h('span', { class: 'badge ok' }, UI.svg('badge-check', 14), 'CRP verificado') : h('span', { class: 'badge warn' }, 'CRP em análise')))),
         h('div', { class: 'btn-row mt16' },
           wa ? h('a', { class: 'btn', href: wa, target: '_blank', rel: 'noopener' }, UI.svg('message-circle', 18), 'Falar pelo WhatsApp') : null,
@@ -108,7 +108,7 @@
         holder.appendChild(UI.empty('heart-handshake', 'Você ainda não está vinculado(a)', 'Seu psicólogo(a) procura você pelo celular da sua conta e você aceita aqui, ou manda um link de cadastro.'));
         holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Seu celular no Senso'),
           ph ? h('p', { class: 'mb0' }, 'Seu psicólogo(a) precisa ter este número no cadastro: ', h('b', null, UI.formatPhone ? UI.formatPhone(ph) : ph), '. Se for outro, mude em ', h('a', { href: '#/conta' }, 'Conta'), '.')
-            : h('p', { class: 'mb0' }, 'Sem um celular na conta, o psicólogo(a) não encontra você. Coloque em ', h('a', { href: '#/conta' }, 'Conta'), '.')));
+            : h('p', { class: 'mb0' }, 'Sem um celular na conta, o psicólogo(a) não encontra você. Coloque em ', h('a', { href: '#/conta/dados' }, 'Conta, Meus dados'), '.')));
       } else {
         list.forEach(function (x) { holder.appendChild(proCard(x, contacts[x.professional_id])); });
       }

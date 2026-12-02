@@ -35,7 +35,7 @@
     o = o || {};
     var appt = o.appt || null, rec = o.record || null;
     var area = h('div', null, UI.loading());
-    var sh = UI.sheet({ title: appt ? 'Remarcar ou editar' : 'Marcar consulta', content: area });
+    var sh = UI.sheet({ title: appt ? 'Remarcar ou editar' : 'Marcar consulta', content: area, page: true });   /* exemplo de tela cheia (30/11) */
     Promise.all([API.agenda.get(), appt || rec ? Promise.resolve(null) : API.pro.patients(), !appt && rec ? API.pro.ficha(rec.id).catch(function () { return null; }) : Promise.resolve(null)]).then(function (r) {
       var set = r[0].settings, patients = r[1], fic = r[2];
       /* Valor, duração e modalidade da ficha do paciente valem no lugar dos padrões da agenda. */
@@ -56,14 +56,14 @@
       dur.input.min = '15'; dur.input.max = '240'; dur.input.step = '5';
       var mode = appt ? appt.mode : (fMode || (set.accepts_in_person ? 'in_person' : 'online'));
       var seg = UI.segmented({ label: 'Tipo de atendimento', value: mode, options: [['in_person', 'Presencial'], ['online', 'Online']], onChange: function (v) { mode = v; link.el.classList.toggle('hide', v !== 'online'); } });
-      var price = UI.field({ label: 'Valor (R$)', optional: true, inputmode: 'decimal', maxlength: 12, value: moneyText(appt ? appt.price_cents : (fic && fic.session_price_cents != null ? fic.session_price_cents : set.price_cents)), hint: 'Deixe em branco para usar o valor padrão da agenda.' });
+      var price = UI.field({ label: 'Valor (R$)', optional: true, inputmode: 'decimal', maxlength: 12, value: moneyText(appt ? appt.price_cents : (fic && fic.session_price_cents != null ? fic.session_price_cents : set.price_cents)) });
       var link = UI.field({ label: 'Link da videochamada', optional: true, type: 'url', maxlength: 300, value: appt && appt.meeting_url ? appt.meeting_url : '', placeholder: 'https://' });
       link.el.classList.toggle('hide', mode !== 'online');
       /* Repetir (só ao marcar) e alcance da mudança (só ao editar uma consulta de série). */
       var rep = null, count = null, scope = 'one', scopeBox = null;
       if (!appt) {
         rep = UI.field({ label: 'Repetir', type: 'select', options: [['none', 'Não repete'], ['weekly', 'Toda semana'], ['biweekly', 'A cada 15 dias'], ['monthly', 'Todo mês']], value: 'none' });
-        count = UI.field({ label: 'Quantas consultas ao todo', type: 'number', inputmode: 'numeric', value: '8', hint: 'Conta com a primeira. De 2 a 60. Horário já ocupado fica de fora.' });
+        count = UI.field({ label: 'Quantas consultas ao todo', type: 'number', inputmode: 'numeric', value: '8' });
         count.input.min = '2'; count.input.max = '60'; count.input.step = '1';
         count.el.classList.add('hide');
         count.input.addEventListener('input', function () { count.clearError(); });
@@ -316,7 +316,7 @@
     var metas = h('div', { class: 'metas mb16' }, h('span', { class: 'meta' }, UI.svg(a.mode === 'online' ? 'video' : 'map-pin', 14), MODE[a.mode] || a.mode), h('span', { class: 'meta' }, UI.svg('clock', 14), a.duration_minutes + ' min'),
       a.price_cents != null ? h('span', { class: 'meta' }, UI.svg('banknote', 14), UI.money(a.price_cents) + (a.payment_status === 'paid' ? ' (pago)' : '')) : null,
       a.series_id ? h('span', { class: 'meta' }, UI.svg('refresh-cw', 14), a.series_after > 0 ? 'Repete, mais ' + a.series_after : 'Última da série') : null);
-    sh = UI.sheet({ title: a.full_name, content: [h('p', { class: 'lead mb0' }, T.whenLabel(a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at), ' ', h('span', { class: 'badge ' + st[0] }, st[1]), a.status === 'scheduled' && a.patient_confirmed_at ? h('span', { class: 'badge ok' }, UI.svg('circle-check', 14), 'Confirmou presença') : null), metas,
+    sh = UI.sheet({ title: a.full_name, page: true, content: [h('p', { class: 'lead mb0' }, T.whenLabel(a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at), ' ', h('span', { class: 'badge ' + st[0] }, st[1]), a.status === 'scheduled' && a.patient_confirmed_at ? h('span', { class: 'badge ok' }, UI.svg('circle-check', 14), 'Confirmou presença') : null), metas,
       a.patient_note ? UI.notice('info', 'Recado do paciente: ' + a.patient_note) : null, h('div', { class: 'group' }, rows)], focus: null });
     return sh;
   }
@@ -381,40 +381,184 @@
     if (s <= d0 && e >= d1) return 'Dia fechado';
     return 'Fechado ' + (s > d0 ? 'a partir das ' + T.hmOf(s) : 'até ' + T.hmOf(e)) + (s > d0 && e < d1 ? ' até ' + T.hmOf(e) : '');
   }
+  /* Agenda no estilo do Google Agenda (pedido do Luis em 30/11): coluna de horas com as consultas como blocos.
+     Dia ou Semana; deslizar o dedo para o lado troca o dia (ou a semana); tocar num horário vazio marca uma consulta ali.
+     Sem botão "Hoje": o título abre o calendário para pular para qualquer dia. */
+  var VIEW_KEY = 'senso-agenda-visao', HOUR_PX = 56;
+  function minOf(ms, day) { return Math.round((ms - T.at(day, '00:00')) / 60000); }
+  function hm(min) { var h2 = Math.floor(min / 60), m = min % 60; return (h2 < 10 ? '0' : '') + h2 + ':' + (m < 10 ? '0' : '') + m; }
+  function startOfAppt(a) { return Date.parse(a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at); }
+  /* Divide as consultas que se sobrepõem em faixas lado a lado. */
+  function lanes(items) {
+    var out = [], group = [], groupEnd = -1;
+    function flush() {
+      var ends = [];
+      group.forEach(function (it) {
+        var k = 0; while (ends[k] != null && ends[k] > it.s) k++;
+        ends[k] = it.e; it.lane = k;
+      });
+      group.forEach(function (it) { it.lanes = ends.length; out.push(it); });
+      group = []; groupEnd = -1;
+    }
+    items.sort(function (x, y) { return x.s - y.s || y.e - x.e; }).forEach(function (it) {
+      if (group.length && it.s >= groupEnd) flush();
+      group.push(it); groupEnd = Math.max(groupEnd, it.e);
+    });
+    if (group.length) flush();
+    return out;
+  }
+
+  function sty(el, css) { Object.keys(css).forEach(function (k) { el.style[k] = css[k]; }); return el; }   /* CSP: sem atributo style */
   function weekPanel(state, startDay) {
-    var box = h('div'), list = h('div', { 'aria-live': 'polite' }, UI.loading());
-    var week = weekStartOf(startDay || T.today());
-    var title = h('div', { class: 'cal-title', 'aria-live': 'polite' });
+    /* mês por padrão, como o Google Agenda (30/11); vindo de um dia (?d=), abre o dia */
+    var view = state.view === 'semana' || state.view === 'dia' || state.view === 'mes' ? state.view : (startDay ? 'dia' : 'mes');
+    var cur = startDay || T.today();
+    var box = h('div', { class: 'gcal' }), body = h('div', { class: 'gcal-body', 'aria-live': 'polite' }, UI.loading());
+    var hours = null;
     function reload() { draw(); state.reloadCount(); }
-    var prev = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Semana anterior', onclick: function () { week = T.addDays(week, -7); draw(); } }, UI.svg('chevron-left', 20));
-    var next = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Próxima semana', onclick: function () { week = T.addDays(week, 7); draw(); } }, UI.svg('chevron-right', 20));
-    var todayBtn = h('button', { type: 'button', class: 'btn ghost sm auto', onclick: function () { week = weekStartOf(T.today()); draw(); } }, 'Hoje');
-    box.appendChild(h('div', { class: 'cal-bar' }, prev, h('div', { class: 'row-gap' }, title, todayBtn), next));
-    box.appendChild(list);
+
+    var titleTxt = h('span');
+    var picker = h('input', { type: 'date', class: 'gcal-picker', 'aria-label': 'Escolher o dia', tabindex: '-1' });
+    picker.addEventListener('change', function () { if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value)) { cur = picker.value; draw(); } });
+    var title = h('button', { type: 'button', class: 'gcal-title', 'aria-label': 'Escolher outro dia' , onclick: function () {
+      picker.value = cur;
+      try { if (picker.showPicker) { picker.showPicker(); return; } } catch (e) { /* cai no foco */ }
+      picker.focus(); picker.click();
+    } }, titleTxt, UI.svg('chevron-down', 16), picker);
+    function addMonths(d, n) { var y = +d.slice(0, 4), m = +d.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1) + '-01'; }
+    function step(n) { cur = view === 'mes' ? addMonths(cur, n) : T.addDays(cur, n * (view === 'semana' ? 7 : 1)); draw(); }
+    var prev = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Anterior', onclick: function () { step(-1); } }, UI.svg('chevron-left', 20));
+    var next = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Próximo', onclick: function () { step(1); } }, UI.svg('chevron-right', 20));
+    var seg = UI.segmented({ label: 'Visão da agenda', value: view, options: [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']], cls: 'gcal-seg', onChange: function (v) {
+      view = v; draw();
+    } });
+    box.appendChild(h('div', { class: 'gcal-bar' }, prev, title, next, seg.el));
+    box.appendChild(body);
+
+    /* deslizar para o lado */
+    var sw = null;
+    body.addEventListener('touchstart', function (e) { var t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, at: Date.now() }; }, { passive: true });
+    body.addEventListener('touchend', function (e) {
+      if (!sw) return; var t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, fast = Date.now() - sw.at < 700; sw = null;
+      if (fast && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+    }, { passive: true });
+
+    function range(days, items) {
+      var lo = 24 * 60, hi = 0;
+      (hours || []).forEach(function (x) {
+        if (!days.some(function (d) { return T.dow(d) === x.weekday; })) return;
+        var a = +x.starts.slice(0, 2) * 60 + +x.starts.slice(3, 5), b = +x.ends.slice(0, 2) * 60 + +x.ends.slice(3, 5);
+        lo = Math.min(lo, a); hi = Math.max(hi, b);
+      });
+      items.forEach(function (it) { lo = Math.min(lo, it.s); hi = Math.max(hi, it.e); });
+      if (hi <= lo) { lo = 8 * 60; hi = 20 * 60; }
+      lo = Math.max(0, Math.floor(lo / 60) * 60 - 60); hi = Math.min(24 * 60, Math.ceil(hi / 60) * 60 + 60);
+      return [lo, hi];
+    }
+
     function draw() {
-      var end = T.addDays(week, 6);
-      title.textContent = T.dayLabel(week, false) + ' a ' + T.dayLabel(end, false);
-      clear(list); list.appendChild(UI.loading());
-      API.agenda.view(week, end).then(function (v) {
-        clear(list);
-        /* Uma sugestão de horário (aguardando o paciente) aparece no dia sugerido, e não no dia que o paciente pediu. */
-        var all = v.appointments.filter(function (a) { return a.status !== 'reschedule_proposed'; })
-          .concat((v.pending || []).filter(function (a) { return a.status === 'reschedule_proposed' && T.dayOf(a.proposed_starts_at) >= week && T.dayOf(a.proposed_starts_at) <= end; }));
-        var total = all.length;
-        for (var i = 0; i < 7; i++) {
-          var day = T.addDays(week, i), items = all.filter(function (a) { return T.dayOf(a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at) === day; })
-            .sort(function (a, b) { return (a.status === 'reschedule_proposed' ? Date.parse(a.proposed_starts_at) : Date.parse(a.starts_at)) - (b.status === 'reschedule_proposed' ? Date.parse(b.proposed_starts_at) : Date.parse(b.starts_at)); });
-          var blocks = v.blocks.filter(function (b) { return Date.parse(b.starts_at) < T.at(T.addDays(day, 1), '00:00') && Date.parse(b.ends_at) > T.at(day, '00:00'); });
-          var isToday = day === T.today();
-          var head = h('div', { class: 'day-head' + (isToday ? ' today' : '') }, h('b', null, T.dayLabel(day)));
-          var rows = [];
-          blocks.forEach(function (b) { rows.push(h('div', { class: 'appt-row block' }, h('span', { class: 'when' }, UI.svg('ban', 18)), h('span', { class: 'grow' }, h('span', { class: 't' }, blockLabel(b, day)), b.reason ? h('span', { class: 's' }, b.reason) : null))); });
-          items.forEach(function (a) { rows.push(apptRow(a, reload)); });
-          list.appendChild(h('section', { class: 'day-sec', 'aria-label': T.dayLabel(day) }, head, rows.length ? h('div', { class: 'group' }, rows) : h('p', { class: 'muted small day-empty' }, 'Sem consultas'),
-            null));
+      var mStart = cur.slice(0, 8) + '01';
+      var days = view === 'mes' ? (function () { var w = weekStartOf(mStart), r = []; for (var i = 0; i < 42; i++) r.push(T.addDays(w, i)); return r; })()
+        : view === 'semana' ? (function () { var w = weekStartOf(cur), r = []; for (var i = 0; i < 7; i++) r.push(T.addDays(w, i)); return r; })() : [cur];
+      var first = days[0], last = days[days.length - 1];
+      function dm(d) { return +d.slice(8, 10) + ' ' + T.MON3[+d.slice(5, 7) - 1]; }
+      titleTxt.textContent = view === 'mes' ? T.monthName(cur.slice(0, 7)).replace(/^./, function (c) { return c.toUpperCase(); }) : view === 'semana' ? dm(first) + ' a ' + dm(last) : (cur === T.today() ? 'Hoje, ' + dm(cur) : T.WEEK3[T.dow(cur)] + ', ' + dm(cur));
+      prev.setAttribute('aria-label', view === 'mes' ? 'Ver o mês anterior' : view === 'semana' ? 'Ver a semana anterior' : 'Ver o dia anterior');
+      next.setAttribute('aria-label', view === 'mes' ? 'Ver o próximo mês' : view === 'semana' ? 'Ver a próxima semana' : 'Ver o próximo dia');
+      clear(body); body.appendChild(UI.loading());
+      Promise.all([API.agenda.view(first, last), hours ? Promise.resolve(null) : API.agenda.get().catch(function () { return null; })]).then(function (r) {
+        var v = r[0];
+        if (r[1]) hours = (r[1].hours || (r[1].settings && r[1].settings.hours) || []);
+        var appts = v.appointments.filter(function (a) { return a.status !== 'reschedule_proposed' && a.status !== 'requested'; })
+          .concat((v.pending || []).filter(function (a) { return a.status === 'reschedule_proposed' || a.status === 'requested'; }));
+        var perDay = days.map(function (d) {
+          var its = appts.filter(function (a) { return T.dayOf(a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at) === d; })
+            .map(function (a) { var s0 = minOf(startOfAppt(a), d); return { a: a, s: s0, e: s0 + (Number(a.duration_minutes) || 50) }; });
+          var bl = (v.blocks || []).filter(function (b) { return Date.parse(b.starts_at) < T.at(T.addDays(d, 1), '00:00') && Date.parse(b.ends_at) > T.at(d, '00:00'); })
+            .map(function (b) { return { b: b, s: Math.max(0, minOf(Date.parse(b.starts_at), d)), e: Math.min(24 * 60, minOf(Date.parse(b.ends_at), d)) }; });
+          return { day: d, items: lanes(its), blocks: bl };
+        });
+        var all = []; perDay.forEach(function (p) { all = all.concat(p.items, p.blocks.filter(function (x) { return x.e - x.s < 24 * 60; })); });
+        var rg = range(days, all), lo = rg[0], hi = rg[1], px = function (min) { return (min - lo) / 60 * HOUR_PX; };
+        clear(body);
+
+        if (view === 'mes') {
+          var mon = cur.slice(0, 7);
+          function openDay(d) { cur = d; view = 'dia'; seg.set('dia'); draw(); }
+          body.appendChild(h('div', { class: 'gmon-heads', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4, 5, 6].map(function (i) { return h('span', null, T.WEEK3[i]); })));
+          var grid = h('div', { class: 'gmon', role: 'grid', 'aria-label': titleTxt.textContent });
+          perDay.forEach(function (p) {
+            var out = p.day.slice(0, 7) !== mon, isT = p.day === T.today();
+            var its = p.items.slice().sort(function (x, y) { return x.s - y.s; });
+            var closedAll = p.blocks.some(function (x) { return x.e - x.s >= 24 * 60; });
+            var cell = h('button', { type: 'button', class: 'gmon-day' + (out ? ' out' : '') + (isT ? ' today' : '') + (closedAll ? ' closed' : ''), role: 'gridcell',
+              'aria-label': T.dayLabel(p.day) + (its.length ? ', ' + its.length + (its.length === 1 ? ' consulta' : ' consultas') : '') + (closedAll ? ', fechado' : ''),
+              onclick: function () { openDay(p.day); } },
+              h('span', { class: 'dn' }, String(+p.day.slice(8, 10))),
+              its.slice(0, 3).map(function (it) {
+                return h('span', { class: 'gmon-ev ev-' + it.a.status }, h('b', null, hm(it.s)), ' ' + UI.firstName(it.a.full_name));
+              }),
+              its.length > 3 ? h('span', { class: 'gmon-more' }, '+' + (its.length - 3)) : null);
+            grid.appendChild(cell);
+          });
+          body.appendChild(grid);
+          return;
         }
-        if (!total) list.appendChild(h('p', { class: 'muted center small' }, 'Nenhuma consulta nesta semana.'));
-      }).catch(function (e) { Diag.error('semana', e); clear(list); list.appendChild(UI.notice('bad', 'Não foi possível carregar a agenda agora.')); });
+
+        if (view === 'semana') {
+          body.appendChild(h('div', { class: 'gcal-heads' }, h('span', { class: 'gcal-gut' }), days.map(function (d) {
+            var isT = d === T.today();
+            return h('button', { type: 'button', class: 'gcal-dayhead' + (isT ? ' today' : ''), 'aria-label': 'Abrir ' + T.dayLabel(d), onclick: function () { cur = d; view = 'dia'; seg.set('dia'); try { localStorage.setItem(VIEW_KEY, 'dia'); } catch (e) { /* ignore */ } draw(); } },
+              h('span', { class: 'wd' }, T.WEEK3[T.dow(d)]), h('span', { class: 'dn' }, String(+d.slice(8, 10))));
+          })));
+        }
+        var gutter = h('div', { class: 'gcal-gut' });
+        for (var m = lo; m < hi; m += 60) gutter.appendChild(sty(h('span', { class: 'gcal-hour' }, hm(m)), { top: px(m) + 'px' }));
+        var cols = perDay.map(function (p) {
+          var col = h('div', { class: 'gcal-col' + (p.day === T.today() ? ' today' : ''), role: 'group', 'aria-label': T.dayLabel(p.day) + (p.items.length ? ', ' + p.items.length + (p.items.length === 1 ? ' consulta' : ' consultas') : ', sem consultas') });
+          /* horário de atendimento em destaque */
+          (hours || []).filter(function (x) { return x.weekday === T.dow(p.day); }).forEach(function (x) {
+            var a = +x.starts.slice(0, 2) * 60 + +x.starts.slice(3, 5), b = +x.ends.slice(0, 2) * 60 + +x.ends.slice(3, 5);
+            col.appendChild(sty(h('div', { class: 'gcal-work' }), { top: px(a) + 'px', height: (px(b) - px(a)) + 'px' }));
+          });
+          for (var mm = lo; mm < hi; mm += 60) col.appendChild(sty(h('div', { class: 'gcal-line' }), { top: px(mm) + 'px' }));
+          p.blocks.forEach(function (x) {
+            var s0 = Math.max(lo, x.s), e0 = Math.min(hi, x.e);
+            if (e0 <= s0) return;
+            col.appendChild(sty(h('div', { class: 'gcal-closed' }, view === 'dia' ? h('span', null, blockLabel(x.b, p.day) + (x.b.reason ? ', ' + x.b.reason : '')) : null), { top: px(s0) + 'px', height: (px(e0) - px(s0)) + 'px' }));
+          });
+          p.items.forEach(function (it) {
+            var a = it.a, st = STATUS[a.status] || ['', a.status], w = 100 / it.lanes;
+            var ev = h('button', { type: 'button', class: 'gcal-ev ev-' + a.status + (a.status === 'scheduled' && a.patient_confirmed_at ? ' sure' : ''),
+              'aria-label': a.full_name + ', ' + hm(it.s) + ' a ' + hm(it.e) + ', ' + st[1] + (a.series_id ? ', repete' : '') + (a.status === 'scheduled' && a.patient_confirmed_at ? ', confirmou presença' : ''), onclick: function (e) { e.stopPropagation(); apptSheet(a, reload); } },
+              h('span', { class: 'n' }, view === 'semana' ? UI.firstName(a.full_name) : a.full_name),
+              view === 'dia' ? h('span', { class: 'm' }, hm(it.s) + ' a ' + hm(it.e) + ', ' + (MODE[a.mode] || a.mode)) : null,
+              view === 'dia' ? h('span', { class: 'm' }, [st[1]].concat(a.status === 'scheduled' && a.patient_confirmed_at ? ['Confirmou presença'] : [],
+                a.price_cents != null && a.payment_status === 'paid' ? [UI.money(a.price_cents) + ' (pago)'] : [], a.series_id ? ['Repete'] : []).join(' · ')) : null);
+            sty(ev, { top: px(it.s) + 'px', height: Math.max(22, px(it.e) - px(it.s) - 2) + 'px', left: 'calc(' + (it.lane * w) + '% + 2px)', width: 'calc(' + w + '% - 4px)' });
+            col.appendChild(ev);
+          });
+          if (p.day === T.today()) {
+            var nowMin = minOf(Date.now(), p.day);
+            if (nowMin >= lo && nowMin <= hi) col.appendChild(sty(h('div', { class: 'gcal-now', 'aria-hidden': 'true' }), { top: px(nowMin) + 'px' }));
+          }
+          col.addEventListener('click', function (e) {
+            if (e.target !== col && !e.target.classList.contains('gcal-work') && !e.target.classList.contains('gcal-line')) return;
+            var r0 = col.getBoundingClientRect(), y = e.clientY - r0.top;
+            var min = lo + Math.floor(y / HOUR_PX * 2) * 30;
+            S.newAppointmentSheet({ day: p.day, time: hm(Math.max(0, Math.min(23 * 60 + 30, min))), onDone: reload });
+          });
+          return col;
+        });
+        var grid = sty(h('div', { class: 'gcal-grid gcal-' + view }, gutter, h('div', { class: 'gcal-cols' }, cols)), { height: px(hi) + 'px' });
+        var scroller = h('div', { class: 'gcal-scroll' }, grid);
+        body.appendChild(scroller);
+        var count = perDay.reduce(function (n, p) { return n + p.items.length; }, 0);
+        if (!count) body.appendChild(h('p', { class: 'muted small center mt8' }, view === 'semana' ? 'Nenhuma consulta nesta semana. Toque num horário para marcar.' : 'Nenhuma consulta neste dia. Toque num horário para marcar.'));
+        /* rola até perto de agora (hoje) ou da primeira consulta */
+        var target = days.indexOf(T.today()) >= 0 ? minOf(Date.now(), T.today()) - 60 : (all.length ? Math.min.apply(null, all.map(function (x) { return x.s; })) - 30 : lo);
+        setTimeout(function () { scroller.scrollTop = Math.max(0, px(Math.max(lo, target))); }, 0);
+      }).catch(function (e) { Diag.error('agenda-calendario', e); clear(body); body.appendChild(UI.notice('bad', 'Não foi possível carregar a agenda agora.')); });
     }
     draw();
     return box;
@@ -432,11 +576,11 @@
     var box = h('div'), listBox = h('div', { 'aria-live': 'polite' }, UI.loading());
     var kind = 'day';
     var from = UI.field({ label: 'Dia', type: 'date', required: true, min: T.today(), value: T.today() });
-    var to = UI.field({ label: 'Até o dia', type: 'date', optional: true, min: T.today(), hint: 'Deixe em branco para fechar só um dia.' });
+    var to = UI.field({ label: 'Até o dia', type: 'date', optional: true, min: T.today() });
     var t0 = UI.field({ label: 'Das', type: 'time', value: '12:00' }), t1 = UI.field({ label: 'Até às', type: 'time', value: '14:00' });
     var times = h('div', { class: 'grid2 hide' }, t0.el, t1.el);
     var seg = UI.segmented({ label: 'O que fechar', value: kind, options: [['day', 'Dia inteiro'], ['hours', 'Alguns horários']], onChange: function (v) { kind = v; times.classList.toggle('hide', v !== 'hours'); } });
-    var reason = UI.field({ label: 'Motivo', optional: true, maxlength: 120, placeholder: 'Ex.: férias, congresso', hint: 'Só você vê.' });
+    var reason = UI.field({ label: 'Motivo', optional: true, maxlength: 120, placeholder: 'Ex.: férias, congresso' });
     var general = h('div', { 'aria-live': 'polite' });
     var btn = UI.button('Fechar', { type: 'submit' });
     var form = h('form', { class: 'card', novalidate: true, onsubmit: function (ev) {
@@ -463,7 +607,7 @@
         if (r && r.conflicts) general.appendChild(UI.notice('warn', r.conflicts === 1 ? 'Atenção: 1 consulta já marcada cai nesse período. Ela não foi cancelada. Remarque ou cancele na aba Agenda.' : 'Atenção: ' + r.conflicts + ' consultas já marcadas caem nesse período. Elas não foram canceladas. Remarque ou cancele na aba Agenda.'));
         loadList();
       }).catch(function (er) { UI.busy(btn, false); Diag.error('fechar-horarios', er); general.appendChild(UI.notice('bad', UI.errorText(er, 'Não foi possível fechar agora.'))); });
-    } }, h('h2', null, 'Fechar um período'), h('p', { class: 'muted small' }, 'Férias, feriado, um compromisso. Os pacientes deixam de ver esses horários para marcar consulta.'),
+    } }, h('h2', null, 'Fechar um período'),
       h('div', { class: 'field' }, h('div', { class: 'lbl' }, 'O que fechar'), seg.el), h('div', { class: 'grid2' }, from.el, to.el), times, reason.el, general, btn);
     function loadList() {
       API.agenda.get().then(function (g) {
@@ -497,7 +641,7 @@
       g.hours.forEach(function (x) { hours[x.weekday].push({ starts: x.starts, ends: x.ends }); });
 
       var enabled = UI.toggle({ value: s.booking_enabled, label: 'Receber pedidos de consulta pelo Senso' });
-      var inP = UI.checkbox({ label: 'Atendo presencialmente' }), onl = UI.checkbox({ label: 'Atendo online' });
+      var inP = UI.checkbox({ label: 'Atendo presencialmente', sw: true }), onl = UI.checkbox({ label: 'Atendo online', sw: true });
       inP.input.checked = !!s.accepts_in_person; onl.input.checked = !!s.accepts_online;
       function choice(label, key, opts, value) { return UI.field({ label: label, type: 'select', options: opts.map(function (o) { return [String(o[0]), o[1]]; }), value: String(value) }); }
       var sess = choice('Duração da consulta', 'session_minutes', [[30, '30 minutos'], [40, '40 minutos'], [45, '45 minutos'], [50, '50 minutos'], [60, '1 hora'], [75, '1h15'], [90, '1h30']], s.session_minutes);
@@ -509,8 +653,8 @@
       [[notice, s.min_notice_hours], [ahead, s.max_days_ahead]].forEach(function (p) {
         if (!p[0].input.querySelector('option[value="' + p[1] + '"]')) { p[0].input.appendChild(h('option', { value: String(p[1]) }, String(p[1]))); p[0].input.value = String(p[1]); }
       });
-      var price = UI.field({ label: 'Valor da consulta (R$)', optional: true, inputmode: 'decimal', maxlength: 12, value: moneyText(s.price_cents), hint: 'Aparece para o paciente na hora de pedir.' });
-      var office = UI.field({ label: 'Endereço ou recado do consultório', type: 'textarea', optional: true, rows: 3, maxlength: 300, value: s.office_note || '', hint: 'Aparece nas consultas presenciais. Ex.: Rua X, 123, sala 4.' });
+      var price = UI.field({ label: 'Valor da consulta (R$)', optional: true, inputmode: 'decimal', maxlength: 12, value: moneyText(s.price_cents) });
+      var office = UI.field({ label: 'Endereço ou recado do consultório', type: 'textarea', optional: true, rows: 3, maxlength: 300, value: s.office_note || '' });
 
       var hoursBox = h('div', { class: 'hours-edit' });
       function drawHours() {
@@ -559,7 +703,7 @@
       } },
         h('section', { class: 'card' }, h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Receber pedidos de consulta pelo Senso'), h('span', { class: 's' }, 'Seus pacientes confirmados escolhem um horário livre e você aprova.')), enabled.el),
           h('div', { class: 'mt16' }, inP.el, onl.el)),
-        h('section', { class: 'card' }, h('h2', null, 'Horários de atendimento'), h('p', { class: 'muted small' }, 'Os horários livres que o paciente vê saem daqui, menos o que você já marcou ou fechou.'), hoursBox, h('div', { class: 'mt16' }, preset)),
+        h('section', { class: 'card' }, h('h2', null, 'Horários de atendimento'), hoursBox, h('div', { class: 'mt16' }, preset)),
         h('section', { class: 'card' }, h('h2', null, 'Regras'), sess.el, buf.el, step.el, notice.el, ahead.el),
         h('section', { class: 'card' }, h('h2', null, 'Valor e local'), price.el, office.el,
           h('p', { class: 'small muted mb0' }, 'Pagamento pelo Senso: em breve. Por enquanto você registra o pagamento na consulta.')),
@@ -583,6 +727,7 @@
     var firstTab = tabNames.indexOf(q && q.aba) >= 0 ? q.aba : (q && q.d ? 'semana' : null);
     var count = 0, tabsApi = null;
     var state = {
+      view: q && (q.v === 'semana' || q.v === 'dia') ? q.v : (q && q.d ? 'dia' : null),
       reload: function () { build(); },
       reloadCount: function () { /* a contagem é refeita ao abrir a aba Pedidos */ },
       setCount: function (n) { count = n; var b = holder.querySelector('[data-tab="pedidos"]'); if (b) b.textContent = 'Pedidos' + (n ? ' (' + n + ')' : ''); }
@@ -620,7 +765,7 @@
   S.proReviews = function (ctx) {
     if (!isVerifiedPro(ctx)) return pageLock(ctx, 'avaliacoes', 'Avaliações', 'O que os pacientes acharam das consultas');
     var holder = h('div', null, UI.loading());
-    var node = S.shell(ctx, 'avaliacoes', [UI.pageHead('Avaliações'), holder]);
+    var node = S.shell(ctx, 'avaliacoes', [UI.backLink('#/conta/atendimento', 'Atendimento'), UI.pageHead('Avaliações'), holder]);
     API.pro.reviews().then(function (r) {
       clear(holder);
       holder.appendChild(UI.notice('info', 'As avaliações são anônimas. Você não vê quem avaliou nem qual consulta foi.'));
@@ -633,7 +778,7 @@
       holder.appendChild(h('div', { class: 'card' }, h('div', { class: 'row-gap' }, st.el, h('b', null, Charts.fmt1(r.avg))), h('h2', { class: 'mt16' }, 'Como ficaram as notas'),
         Charts.bars([5, 4, 3, 2, 1].map(function (s) { return { label: s + (s === 1 ? ' estrela' : ' estrelas'), value: (r.distribution || {})[s] || 0 }; }), { max: Math.max(1, r.count), int: true, label: 'Quantidade de avaliações por nota' })));
       if (r.by_month && r.by_month.length) {
-        holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Média por mês'), h('p', { class: 'muted small' }, 'Só meses com 3 avaliações ou mais.'),
+        holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Média por mês'),
           Charts.bars(r.by_month.map(function (m) { return { label: T.MON3[+m.month.slice(5, 7) - 1] + '/' + m.month.slice(2, 4), value: m.avg, sub: '(' + m.n + ')' }; }), { mood: true, label: 'Média de estrelas por mês' })));
       }
       var liked = (r.comments || []).filter(function (c) { return c.liked; }), sug = (r.comments || []).filter(function (c) { return c.suggestion; });
@@ -698,8 +843,17 @@
       } });
       say(!!(st && st.on));
       holder.appendChild(h('div', { class: 'row' }, h('span', { class: 'ico-box' }, UI.svg('bell-ring', 22)), h('div', { class: 'grow' }, h('h2', { class: 'mb0' }, 'Lembrete e atendimento pelo WhatsApp'))));
-      holder.appendChild(h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Lembrete de consulta pelo WhatsApp'), h('span', { class: 's' }, 'Sai sozinho, um dia antes. O paciente também marca, remarca e cancela por lá.')), t.el));
+      holder.appendChild(h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Lembrete de consulta pelo WhatsApp'), h('span', { class: 's' }, 'Sai sozinho. O paciente também marca, remarca e cancela por lá.')), t.el));
       holder.appendChild(status);
+      /* antecedência escolhida pelo psicólogo (30/11) */
+      var HRS = [['2', '2 horas antes'], ['6', '6 horas antes'], ['12', '12 horas antes'], ['24', '1 dia antes'], ['48', '2 dias antes']];
+      var lead = UI.field({ label: 'Quando o lembrete sai', type: 'select', options: HRS, value: String((st && st.hours_before) || 24) });
+      lead.input.addEventListener('change', function () {
+        var v = lead.input.value;
+        API.pro.setWaHours(v).then(function () { UI.toast('Lembrete vai sair ' + HRS.filter(function (x) { return x[0] === v; })[0][1].toLowerCase() + '.', 'circle-check'); })
+          .catch(function (e) { Diag.error('wa-antecedencia', e); UI.toast(UI.errorText(e, 'Não foi possível salvar agora.')); });
+      });
+      holder.appendChild(lead.el);
       holder.appendChild(h('ul', { class: 'consent-list small' },
         h('li', null, 'Só recebe o paciente que aceitou, na conta dele no Senso.'),
         h('li', null, 'O texto só diz o dia e a hora. Não leva seu nome nem o motivo.'),
@@ -730,7 +884,7 @@
   }
 
   S.service = function (ctx) {
-    return S.shell(ctx, 'atendimento', [UI.backLink('#/conta', 'Conta'), UI.pageHead('WhatsApp, link e avisos'),
+    return S.shell(ctx, 'atendimento', [UI.backLink('#/conta/atendimento', 'Atendimento'), UI.pageHead('WhatsApp, link e avisos'),
       whatsappCard(), waRemindersCard(ctx), S.inviteCard(), prefsCard(),
       h('a', { class: 'cta-card strip', href: '#/agenda?aba=ajustes' }, h('span', { class: 'ico-box' }, UI.svg('calendar-days', 22)), h('div', { class: 'grow' }, h('div', { class: 't' }, 'Horários e valor da consulta')), h('span', { class: 'btn auto sm' }, 'Abrir'))]);
   };

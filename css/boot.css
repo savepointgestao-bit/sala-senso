@@ -1,0 +1,16 @@
+/* Tela de abertura do APK (01/12) */
+#boot { display: none; }
+.is-apk.booting #boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: var(--pri); transition: opacity .35s ease; }
+.is-apk.boot-out #boot { opacity: 0; }
+.boot-in { display: grid; justify-items: center; gap: 34px; }
+.boot-s .b1, .boot-s .b2 { stroke: var(--pri-ink); stroke-linecap: butt; stroke-dasharray: 720; stroke-dashoffset: 720; animation: boot-draw .7s cubic-bezier(.6,0,.2,1) forwards; }
+.boot-s .b2 { animation-delay: .25s; opacity: .7; }
+.boot-s .b1f, .boot-s .b2f { fill: var(--pri-ink); opacity: 0; animation: boot-pop .3s ease forwards; }
+.boot-s .b1f { animation-delay: .1s; }
+.boot-s .b2f { animation-delay: .8s; opacity: 0; }
+.boot-bar { width: 120px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--pri-ink) 25%, transparent); overflow: hidden; }
+.boot-bar i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--pri-ink); animation: boot-run 1.1s ease-in-out infinite; }
+@keyframes boot-draw { to { stroke-dashoffset: 0; } }
+@keyframes boot-pop { to { opacity: 1; } }
+@keyframes boot-run { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { .boot-s .b1, .boot-s .b2 { animation: none; stroke-dashoffset: 0; } .boot-s .b1f, .boot-s .b2f { animation: none; opacity: 1; } .boot-bar i { animation: none; width: 100%; } }

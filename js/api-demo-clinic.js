@@ -155,6 +155,18 @@
     });
   };
 
+  /* Excluir paciente (30/11): some o cadastro e o que pende dele. */
+  api.pro.deletePatient = function (recordId) {
+    return tick(null).then(function () {
+      var u = pro(), r = mine(u, recordId), CS = H.S;
+      var recs = CS ? CS.records : null;
+      if (recs) recs.splice(recs.indexOf(r), 1);
+      if (CS && CS.appts) CS.appts = CS.appts.filter(function (a) { return a.recordId !== recordId; });
+      delete C.ficha[recordId];
+      return true;
+    });
+  };
+
   /* A lista de pacientes passa a trazer o nome social. */
   var listOrig = api.pro.patients;
   api.pro.patients = function () {
@@ -284,8 +296,14 @@
   };
   /* ------------------------------------------------------------ lista de espera (pro_waitlist) */
   C.waitlist = [];
-  var WAIT_TEXTS = [['name', 120], ['phone', 30], ['prefer', 200], ['notes', 1000]];
-  function waitOut(w) { return { id: w.id, since: w.since, created_at: w.createdAt, name: w.name, phone: w.phone, prefer: w.prefer, notes: w.notes }; }
+  var WAIT_TEXTS = [['name', 120], ['phone', 30], ['prefer', 200], ['notes', 1000], ['social_name', 120], ['email', 200], ['gender', 40], ['city', 80],
+    ['resp_name', 120], ['resp_phone', 30], ['referred_by', 120], ['complaint', 4000]];
+  var WAIT_KEYS = ['id', 'since', 'cpf', 'birth', 'modality', 'priority'].concat(WAIT_TEXTS.map(function (t) { return t[0]; }));
+  function waitOut(w) {
+    var o = { id: w.id, since: w.since, created_at: w.createdAt };
+    WAIT_KEYS.forEach(function (k) { if (k !== 'id' && k !== 'since') o[k] = w[k] == null ? null : w[k]; });
+    return o;
+  }
   function myWait(u, id) { return C.waitlist.filter(function (w) { return w.id === id && w.proId === u.id; })[0] || null; }
   api.pro.waitlist = function () {
     return tick(null).then(function () {
@@ -298,7 +316,7 @@
     return tick(null).then(function () {
       var u = pro();
       if (p == null || typeof p !== 'object' || Array.isArray(p)) throw pgErr('invalid_data');
-      Object.keys(p).forEach(function (k) { if (['id', 'since', 'name', 'phone', 'prefer', 'notes'].indexOf(k) < 0) throw pgErr('invalid_field'); });
+      Object.keys(p).forEach(function (k) { if (WAIT_KEYS.indexOf(k) < 0) throw pgErr('invalid_field'); });
       function has(k) { return Object.prototype.hasOwnProperty.call(p, k); }
       var old = null, w;
       if (has('id') && p.id !== null) {
@@ -321,6 +339,14 @@
         if (v && v.length > tx[1]) throw pgErr('field_too_long');
         w[k] = v;
       });
+      if (has('cpf')) { var cp = digits(p.cpf); if (cp && cp.length !== 11) throw pgErr('cpf_invalid'); w.cpf = cp || null; }
+      if (has('birth')) {
+        var b = str(p.birth).trim();
+        if (b && (!validDate(b) || b < '1900-01-01' || b > today())) throw pgErr('date_invalid');
+        w.birth = b || null;
+      }
+      if (has('modality')) { if (p.modality && ['in_person', 'online', 'hybrid'].indexOf(p.modality) < 0) throw pgErr('invalid_data'); w.modality = p.modality || null; }
+      if (has('priority')) { if (p.priority && ['leve', 'medio', 'grave'].indexOf(p.priority) < 0) throw pgErr('invalid_data'); w.priority = p.priority || null; }
       if (!w.name) throw pgErr('name_required');
       if (old) C.waitlist[C.waitlist.indexOf(old)] = w; else C.waitlist.push(w);
       return w.id;

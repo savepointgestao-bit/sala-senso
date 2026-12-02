@@ -227,7 +227,10 @@
       var u = me();
       return tick(null).then(function () {
         if (verifiedPro(u)) birthdayNotices(u);
-        var mine = S.notes.filter(function (n) { return n.userId === u.id; }).sort(function (a, b) { return b.createdAt - a.createdAt; });
+        /* como no servidor (30/11): o papel de agora decide quais avisos aparecem */
+        var role = u.role || (isPro(u) ? 'professional' : 'patient');
+        var fits = function (l) { return !l || (role === 'patient' ? !/^#\/(agenda|pacientes|transcricao|financeiro|equipe|saude|atendimento|avaliacoes)([\/?]|$)/.test(l) : role === 'professional' ? !/^#\/(consultas|diario|psicologo|lab)([\/?]|$)/.test(l) : true); };
+        var mine = S.notes.filter(function (n) { return n.userId === u.id && fits(n.link); }).sort(function (a, b) { return b.createdAt - a.createdAt; });
         return { unread: mine.filter(function (n) { return !n.readAt; }).length,
           items: mine.slice(0, Math.min(Math.max(limit || 30, 1), 100)).map(function (n) { return { id: n.id, kind: n.kind, title: n.title, body: n.body, link: n.link, read: !!n.readAt, created_at: iso(n.createdAt) }; }) };
       });
@@ -367,6 +370,34 @@
       u.diary = u.diary.filter(function (x) { return x.id !== id; });
       Object.keys(S.shares).forEach(function (k) { if (k.indexOf(id + '|') === 0) delete S.shares[k]; });
       return tick(true);   /* o XP ja ganho nao some */
+    }
+  };
+
+  /* Foto de perfil na demonstracao: fica na memoria, com as mesmas regras de quem ve. */
+  S.photos = S.photos || {};
+  function canSeePhoto(u, other) {
+    if (u.id === other) return true;
+    return S.records.some(function (r) { return r.userId && ((r.proId === u.id && r.userId === other) || (r.proId === other && r.userId === u.id)); });
+  }
+  api.photos = {
+    set: function (d) {
+      var u = me();
+      if (!d) { delete S.photos[u.id]; return tick(true); }
+      if (String(d).length > 130000) return Promise.reject(err('photo_too_big', 'photo_too_big'));
+      if (!/^data:image\/(jpeg|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(d)) return Promise.reject(err('photo_invalid', 'photo_invalid'));
+      S.photos[u.id] = d; return tick(true);
+    },
+    forUsers: function (ids) {
+      var u = core.cur(), out = {};
+      if (!u) return tick(out);
+      (ids || []).forEach(function (id) { if (S.photos[id] && canSeePhoto(u, id)) out[id] = S.photos[id]; });
+      return tick(out);
+    },
+    forRecords: function (ids) {
+      var u = core.cur(), out = {};
+      if (!u) return tick(out);
+      (ids || []).forEach(function (id) { var r = S.records.filter(function (x) { return x.id === id && x.proId === u.id; })[0]; if (r && r.userId && S.photos[r.userId]) out[id] = S.photos[r.userId]; });
+      return tick(out);
     }
   };
 
@@ -854,7 +885,17 @@
     waReminders: function () {
       var u = needPro();
       S.waReminders = S.waReminders || {};
-      return tick({ on: S.waReminders[u.id] !== false, since: null });   // ligado por padrao desde 25/11/2026
+      S.waHours = S.waHours || {};
+      return tick({ on: S.waReminders[u.id] !== false, since: null, hours_before: S.waHours[u.id] || 24 });   // ligado por padrao desde 25/11/2026
+    },
+    setWaHours: function (hrs) {
+      var u = needPro();
+      return tick(null).then(function () {
+        if (u.verification !== 'verified') throw pgErr('not_allowed');
+        if ([2, 6, 12, 24, 48].indexOf(Number(hrs)) < 0) throw pgErr('invalid_data');
+        S.waHours = S.waHours || {}; S.waHours[u.id] = Number(hrs);
+        return { hours_before: Number(hrs) };
+      });
     },
     setWaReminders: function (on) {
       var u = needPro();

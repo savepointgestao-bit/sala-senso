@@ -1,0 +1,7 @@
+/* Guia de primeira vez (js/guia.js). Usa o mesmo cartao do tutorial da bolinha (joystick.css: .jt-ov, .jt-card). */
+.gd-card { text-align: center; }
+.gd-ico { width: 56px; height: 56px; margin: .2rem auto .6rem; border-radius: 16px; background: var(--pri-soft); color: var(--pri); display: grid; place-items: center; }
+.gd-card #gd-text { color: var(--mute); font-size: .95rem; margin: .4rem 0 0; }
+.gd-q { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
+.gd-q:hover { background: var(--pri-soft); color: var(--pri); }
+.gd-q:focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }

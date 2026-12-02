@@ -11,6 +11,7 @@
   var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   function sheet(o) {
     o = o || {};
+    if (o.page == null) o.page = !o.small;   /* 30/11: janelas abrem como tela cheia com voltar; perguntas curtas (small) seguem como janela */
     var prev = document.activeElement, closed = false, ov, box, idT = 'sh-t' + Math.floor(Math.random() * 1e6);
     function close(reason) {
       if (closed) return; closed = true;
@@ -30,10 +31,13 @@
       else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
     }
     var body = h('div', { class: 'sheet-body' });
-    var closeBtn = h('button', { type: 'button', class: 'sheet-x', 'aria-label': 'Fechar', onclick: function () { close('x'); } }, UI.svg('x', 20));
-    box = h('div', { class: 'sheet' + (o.wide ? ' wide' : '') + (o.tone ? ' ' + o.tone : ''), role: o.role || 'dialog', 'aria-modal': 'true', 'aria-labelledby': idT },
-      h('div', { class: 'sheet-head' }, h('h2', { id: idT }, o.title || ''), o.noClose ? null : closeBtn), body);
-    ov = h('div', { class: 'overlay sheet-ov', onmousedown: function (ev) { if (ev.target === ov && !o.noClose) close('backdrop'); } }, box);
+    /* o.page: abre como tela cheia com "voltar" (teste de 30/11: popup virando lista na tela) */
+    var closeBtn = o.page
+      ? h('button', { type: 'button', class: 'sheet-back', 'aria-label': 'Voltar', onclick: function () { close('x'); } }, UI.svg('chevron-left', 22))
+      : h('button', { type: 'button', class: 'sheet-x', 'aria-label': 'Fechar', onclick: function () { close('x'); } }, UI.svg('x', 20));
+    box = h('div', { class: 'sheet' + (o.wide ? ' wide' : '') + (o.page ? ' as-page' : '') + (o.tone ? ' ' + o.tone : ''), role: o.role || 'dialog', 'aria-modal': 'true', 'aria-labelledby': idT },
+      h('div', { class: 'sheet-head' }, o.page && !o.noClose ? closeBtn : null, h('h2', { id: idT }, o.title || ''), o.noClose || o.page ? null : closeBtn), body);
+    ov = h('div', { class: 'overlay sheet-ov' + (o.page ? ' page-ov' : ''), onmousedown: function (ev) { if (ev.target === ov && !o.noClose) close('backdrop'); } }, box);
     (Array.isArray(o.content) ? o.content : [o.content]).forEach(function (c) { if (c) body.appendChild(c); });
     document.body.appendChild(ov);
     document.body.classList.add('has-sheet');
@@ -50,7 +54,7 @@
       function fin(v) { if (done) return; done = true; resolve(v); s.close('done'); }
       var ok = UI.button(o.ok || 'Confirmar', { variant: o.danger ? 'danger' : null, onclick: function () { fin(true); } });
       var no = UI.button(o.cancel || 'Cancelar', { variant: 'ghost', onclick: function () { fin(false); } });
-      s = sheet({ title: o.title, onClose: function () { if (!done) { done = true; resolve(false); } },
+      s = sheet({ title: o.title, small: true, onClose: function () { if (!done) { done = true; resolve(false); } },
         content: [o.text ? h('p', { class: 'muted' }, o.text) : null, o.node || null, h('div', { class: 'dialog-actions' }, ok, no)], focus: o.danger ? no : ok });
     });
   }
@@ -201,6 +205,7 @@
     cpf_invalid: 'Confira o CPF.', document_invalid: 'Confira o CPF ou CNPJ.', social_name_invalid: 'O nome social precisa ter de 2 a 120 letras.', price_invalid: 'Confira o valor.',
     minutes_invalid: 'A duração deve ficar entre 5 e 600 minutos.', date_invalid: 'Essa data não é válida.', image_invalid: 'Use uma imagem PNG ou JPEG pequena.',
     field_too_long: 'Um dos textos ficou grande demais. Reduza e tente de novo.', status_invalid: 'Essa situação não existe.', file_too_large: 'O arquivo passa de 5 MB. Reduza ou comprima e tente de novo.', too_large: 'A ficha ficou grande demais. Reduza os textos.',
+    photo_invalid: 'Essa imagem não deu certo. Tente outra foto.', photo_too_big: 'A foto ficou grande demais. Tente outra.', cpf_invalid: 'Confira o CPF.',
     note_empty: 'Escreva ao menos um dos campos da evolução.', appointment_invalid: 'Essa sessão não é deste paciente. Escolha outra.', mood_invalid: 'O humor vai de 1 a 5.', origin_invalid: 'Origem do texto inválida.', invalid_kind: 'Esse tipo de documento ainda não está liberado.',
     modality_invalid: 'Escolha uma modalidade válida.', frequency_invalid: 'Escolha uma frequência válida.', care_type_invalid: 'Escolha um tipo de atendimento válido.', payer_invalid: 'Escolha quem paga.',
     name_required: 'Digite o nome da pessoa.', waitlist_full: 'A lista de espera chegou a 200 pessoas. Tire alguém para incluir outra.',

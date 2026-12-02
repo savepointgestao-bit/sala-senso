@@ -122,7 +122,7 @@
   S.login = function (q) {
     var email = UI.field({ label: 'E-mail', type: 'email', autocomplete: 'email', inputmode: 'email', required: true, value: q.email || '' });
     var pw = UI.field({ label: 'Senha', type: 'password', autocomplete: 'current-password', toggle: true, required: true });
-    var keep = UI.checkbox({ label: 'Manter conectado' });
+    var keep = UI.checkbox({ label: 'Manter conectado', sw: true });
     keep.input.checked = true;
     var inApp = !!window.Android;      /* no app a sessao sempre fica guardada: sem a caixinha */
     var general = h('div', { 'aria-live': 'polite' });
@@ -180,7 +180,7 @@
   S.signupProfessional = function () {
     var name = UI.field({ label: 'Nome completo', autocomplete: 'name', required: true, autocapitalize: 'words', maxlength: 120 });
     var email = UI.field({ label: 'E-mail', type: 'email', autocomplete: 'email', inputmode: 'email', required: true });
-    var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true, hint: 'Fica ligado na sua conta para os avisos do Senso.' });
+    var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true });
     var crp = UI.field({ label: 'CRP', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11, hint: 'Região e número, como na carteira.' });
     crp.input.addEventListener('input', function () { var f = UI.formatCrp(crp.input.value); if (f !== crp.input.value) crp.input.value = f; });
     var pw = UI.field({ label: 'Senha', type: 'password', autocomplete: 'new-password', toggle: true, required: true });
@@ -280,7 +280,7 @@
 
     var name = UI.field({ label: 'Nome completo', autocomplete: 'name', required: true, autocapitalize: 'words', maxlength: 120, value: acct.name || '' });
     /* psicologo */
-    var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true, hint: 'Fica ligado na sua conta para os avisos do Senso.' });
+    var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true });
     var crp = UI.field({ label: 'CRP', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11, hint: 'Região e número, como na carteira.' });
     crp.input.addEventListener('input', function () { var f = UI.formatCrp(crp.input.value); if (f !== crp.input.value) crp.input.value = f; });
     var termsPro = UI.checkbox({ label: h('span', null, 'Aceito os ', legalLink('termos-profissional', 'Termos de Uso'), ' e a ', legalLink('privacidade', 'Política de Privacidade'), '.') });
@@ -443,7 +443,7 @@
       if (!/^\d{6}$/.test(code)) { otp.setError('Digite os 6 números do app.'); otp.input.focus(); return; }
       if (!factorId) return;
       UI.busy(btn, true);
-      API.mfa.verify(factorId, code).then(function () { Diag.log('mfa:ativado'); UI.toast('Verificação em duas etapas ativada.', 'shield-check'); go(required ? '#/inicio' : '#/conta'); })
+      API.mfa.verify(factorId, code).then(function () { Diag.log('mfa:ativado'); UI.toast('Verificação em duas etapas ativada.', 'shield-check'); go(required ? '#/inicio' : '#/conta/seguranca'); })
         .catch(function (e) { UI.busy(btn, false); otp.setError(friendly(e) || 'Não foi possível confirmar.'); otp.input.focus(); });
     }
     otp.input.addEventListener('input', function () { if (otp.value().replace(/\s/g, '').length === 6) submit(); });

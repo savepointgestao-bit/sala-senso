@@ -251,7 +251,7 @@
     var when = UI.field({ label: 'Quando é pago', type: 'select', options: C.TCLE_WHEN.map(function (x) { return [x, x]; }), value: f0.pay_when || C.TCLE_WHEN[0] });
     var methods = UI.field({ label: 'Formas de pagamento aceitas', maxlength: 120, value: f0.pay_methods || 'Pix, dinheiro ou cartão' });
     var hours = UI.field({ label: 'Aviso mínimo para desmarcar (horas)', inputmode: 'numeric', maxlength: 3, value: String(f0.notice_hours != null ? f0.notice_hours : 24) });
-    var charge = UI.checkbox({ label: 'Faltas sem aviso dentro desse prazo são cobradas' });
+    var charge = UI.checkbox({ label: 'Faltas sem aviso dentro desse prazo são cobradas', sw: true });
     charge.input.checked = init ? !!f0.charge_absence : true;
     var extra = UI.field({ label: 'Cláusulas adicionais', type: 'textarea', rows: 3, cls: 'short', optional: true, maxlength: 2000, value: f0.extra || '' });
     var general = h('div', { 'aria-live': 'polite' }), btn = UI.button('Ver documento', { type: 'submit' });
@@ -312,9 +312,9 @@
     var f0 = init || {}, sh;
     var to = UI.field({ label: 'Para (profissional ou serviço)', required: true, maxlength: 200, value: f0.to || '', placeholder: 'Ex.: Dr(a). Nome, UBS, CAPS' });
     var spec = UI.field({ label: 'Especialidade ou serviço indicado', optional: true, maxlength: 120, value: f0.specialty || '', placeholder: 'Ex.: psiquiatria, neurologia' });
-    var reason = UI.field({ label: 'Motivo do encaminhamento', type: 'textarea', rows: 4, cls: 'mid', required: true, maxlength: 4000, value: f0.reason || '', hint: 'Resuma só o necessário para o outro profissional.' });
+    var reason = UI.field({ label: 'Motivo do encaminhamento', type: 'textarea', rows: 4, cls: 'mid', required: true, maxlength: 4000, value: f0.reason || '' });
     var notes = UI.field({ label: 'Observações e cuidados', type: 'textarea', rows: 3, cls: 'short', optional: true, maxlength: 2000, value: f0.notes || '' });
-    var back = UI.checkbox({ label: 'Solicitar retorno ou devolutiva do profissional' });
+    var back = UI.checkbox({ label: 'Solicitar retorno ou devolutiva do profissional', sw: true });
     back.input.checked = init ? !!f0.want_feedback : true;
     var date = UI.field({ label: 'Data do documento', type: 'date', required: true, min: '1900-01-01', value: f0.issue_date || UI.today() });
     var general = h('div', { 'aria-live': 'polite' }), btn = UI.button('Ver documento', { type: 'submit' });

@@ -139,10 +139,10 @@
     o = o || {};
     var today = UI.today();
     var name = o.nameField || UI.field({ label: 'Nome completo', autocomplete: 'name', required: true, autocapitalize: 'words', maxlength: 120 });
-    var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true, hint: 'Por ele chegam os lembretes das consultas e você marca, remarca ou cancela pelo WhatsApp.' });
-    var birth = UI.field({ label: 'Data de nascimento', type: 'date', autocomplete: 'bday', required: true, max: today, min: '1900-01-01', hint: 'Para lembrarmos do seu aniversário.' });
+    var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true });
+    var birth = UI.field({ label: 'Data de nascimento', type: 'date', autocomplete: 'bday', required: true, max: today, min: '1900-01-01' });
     var gName = UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120 });
-    var gPhone = UI.phoneField({ label: 'Celular (WhatsApp) do responsável', required: true, hint: 'Os lembretes das consultas vão para este número.' });
+    var gPhone = UI.phoneField({ label: 'Celular (WhatsApp) do responsável', required: true });
     var minorBox = h('div', { class: 'hide minor-box' },
       UI.notice('info', h('span', null, h('b', null, 'Você tem menos de 18 anos. '), 'Pode criar a conta, mas precisamos do contato de um responsável. O(a) psicólogo(a) poderá pedir a autorização dele(a) antes de atender.')),
       gName.el, gPhone.el);
@@ -232,7 +232,7 @@
     function draw(st) {
       UI.clear(holder);
       var url = Invite.url(st.code);
-      var msg = 'Oi! Aqui está o meu link para você criar sua conta no Senso e ficar ligado(a) a mim: ' + url;
+      var msg = 'Olá! Este é o link para o seu cadastro no Senso, plataforma que uso nos atendimentos: ' + url;
       var copy = UI.button('Copiar link', { icon: 'copy', onclick: function () {
         UI.copyText(url).then(function () { UI.toast('Link copiado.', 'circle-check'); }, function () { UI.toast('Não deu para copiar. Selecione o link e copie.'); });
       } });
@@ -247,7 +247,7 @@
         }).catch(function (e) { UI.toast(UI.errorText(e)); });
       } });
       holder.appendChild(h('div', { class: 'row' }, h('span', { class: 'ico-box' }, UI.svg('link', 22)),
-        h('div', { class: 'grow' }, h('h2', { class: 'mb0' }, 'Seu link de cadastro'), h('p', { class: 'muted small mb0' }, 'Quem entrar por ele faz um pedido e você aceita.'))));
+        h('div', { class: 'grow' }, h('h2', { class: 'mb0' }, 'Seu link de cadastro'))));
       holder.appendChild(h('div', { class: 'linkbox mt16', tabindex: '0', role: 'textbox', 'aria-readonly': 'true', 'aria-label': 'Seu link de cadastro' }, url));
       if (!st.enabled) holder.appendChild(UI.notice('warn', 'O link está desativado. Quem abrir não consegue fazer o pedido.'));
       holder.appendChild(h('div', { class: 'btn-row mt16' }, copy, wa));
@@ -259,6 +259,21 @@
       Diag.error('link-convite', e); UI.clear(holder); holder.appendChild(UI.notice('bad', 'Não foi possível carregar o seu link agora.'));
     });
     return holder;
+  };
+
+  /* Link de cadastro com um toque (pedido do Luis em 30/11): abre o compartilhar do celular. No navegador sem compartilhar, copia. */
+  S.shareInvite = function () {
+    return API.invite.mine().then(function (st) {
+      if (!st.enabled) { UI.toast('Seu link está desativado. Ative em Conta, Atendimento.'); return; }
+      var url = Invite.url(st.code);
+      var msg = 'Olá! Este é o link para o seu cadastro no Senso, plataforma que uso nos atendimentos: ' + url;
+      if (window.Android && typeof window.Android.shareText === 'function') {
+        if (window.AppLock && AppLock.hold) AppLock.hold();
+        try { window.Android.shareText(msg); return; } catch (e) { /* cai para a copia */ }
+      }
+      if (navigator.share) { return navigator.share({ title: 'Senso', text: msg }).catch(function () { /* cancelou */ }); }
+      return UI.copyText(url).then(function () { UI.toast('Link copiado.', 'circle-check'); }, function () { UI.toast('Não deu para copiar. Veja o link em Conta, Atendimento.'); });
+    }).catch(function (e) { Diag.error('link-convite', e); UI.toast('Não foi possível pegar o seu link agora.'); });
   };
 
   /* Versão de uma linha (Início do psicólogo que já tem pacientes): o link com Copiar. As outras opções ficam em Conta, WhatsApp, link e avisos. */

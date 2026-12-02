@@ -148,7 +148,7 @@
 
   /* rec = ficha (record_id, full_name, linked, minor). onDone() recarrega a ficha. */
   S.transferSheet = function (rec, onDone) {
-    var crp = UI.field({ label: 'CRP do colega', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11, hint: 'Ele(a) precisa ter cadastro no Senso, com o CRP confirmado.' });
+    var crp = UI.field({ label: 'CRP do colega', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11 });
     var found = null, lookupBox = h('div', { 'aria-live': 'polite' });
     var searchBtn = UI.button('Buscar colega', { variant: 'ghost', onclick: function () { lookup(); } });
     var note = UI.field({ label: 'Recado para o colega', type: 'textarea', optional: true, rows: 3, maxlength: 300, hint: 'Sem informação clínica.' });

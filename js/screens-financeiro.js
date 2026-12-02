@@ -73,7 +73,7 @@
     var payer = UI.field({ label: 'Nome de quem pagou', maxlength: 120, autocapitalize: 'words' });
     var payerDoc = C.docField({ label: 'CPF ou CNPJ de quem pagou', optional: true });
     var ref = UI.field({ label: 'Referente a', maxlength: 200, value: 'Sessões de psicoterapia' });
-    var benName = o.ben ? UI.field({ label: 'Nome do paciente (beneficiário)', optional: true, maxlength: 120, autocapitalize: 'words', hint: 'Preencha quando quem paga não é o paciente.' }) : null;
+    var benName = o.ben ? UI.field({ label: 'Nome do paciente (beneficiário)', optional: true, maxlength: 120, autocapitalize: 'words' }) : null;
     var benDoc = o.ben ? C.cpfField({ label: 'CPF do paciente', optional: true }) : null;
     var el = h('div', null, payer.el, payerDoc.el, ref.el, benName ? benName.el : null, benDoc ? benDoc.el : null);
     function setDefaults(d) {
@@ -203,7 +203,7 @@
         if (o.onDone) o.onDone();
         S.receiptSheet(r.id, { onChange: o.onDone });
       }).catch(function (e) { UI.busy(btn, false); Diag.error('recibo-avulso', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível emitir agora. Tente de novo.'))); });
-    } }, h('p', { class: 'muted' }, 'Use para emitir um recibo sem registrar um pagamento no financeiro.'), who.el, h('div', { class: 'grid2' }, amount.el, date.el), method.el, rf.el, general, btn);
+    } }, who.el, h('div', { class: 'grid2' }, amount.el, date.el), method.el, rf.el, general, btn);
     sh = UI.sheet({ title: 'Recibo avulso', content: form });
     API.pro.patients().then(function (list) {
       list.filter(function (p) { return !p.transferred_at; }).forEach(function (p) { who.input.appendChild(h('option', { value: p.record_id }, p.social_name || p.full_name)); });
@@ -236,7 +236,7 @@
       var date = UI.field({ label: 'Data do pagamento', type: 'date', required: true, max: today, min: '2000-01-01', value: pay ? pay.paid_on : today });
       var note = UI.field({ label: 'Observação', optional: true, maxlength: 200, value: pay ? pay.note || '' : '' });
       if (liveReceipt) { amount.input.disabled = true; date.input.disabled = true; }
-      var receipt = pay ? null : UI.checkbox({ label: 'Emitir recibo deste pagamento' });
+      var receipt = pay ? null : UI.checkbox({ label: 'Emitir recibo deste pagamento', sw: true });
       var rf = receiptFields({ ben: true });
       var rbox = h('div', { class: 'hide' }, h('p', { class: 'small muted' }, 'Confira os dados do recibo. Eles vêm da ficha do paciente.'), rf.el);
       if (receipt) receipt.input.addEventListener('change', function () { rbox.classList.toggle('hide', !receipt.checked()); });

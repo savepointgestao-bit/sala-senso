@@ -14,6 +14,9 @@
 <meta name="theme-color" content="#17624f">
 <link rel="preload" href="assets/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/portal.css">
+<link rel="stylesheet" href="css/accents.css">
+<link rel="stylesheet" href="css/boot.css">
+<script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/care.css">
 <link rel="stylesheet" href="css/print.css">
 <link rel="stylesheet" href="css/assistente.css">
@@ -21,11 +24,18 @@
 <link rel="stylesheet" href="css/lab-games.css">
 <link rel="stylesheet" href="css/applock.css">
 <link rel="stylesheet" href="css/gravacao.css">
+<link rel="stylesheet" href="css/joystick.css">
+<link rel="stylesheet" href="css/guia.css">
 <link rel="stylesheet" href="css/transcricao.css">
 <link rel="stylesheet" href="css/visual-refresh.css">
 </head>
 <body>
 <noscript><p class="noscript">Para usar o Senso, ative o JavaScript no navegador.</p></noscript>
+<!-- Tela de abertura do app (01/12): só no APK (boot.js liga), some quando a primeira tela monta -->
+<div id="boot" aria-hidden="true"><div class="boot-in">
+  <svg class="boot-s" viewBox="-20 -720 438 740" width="84" height="142"><path class="b1" d="M350 -501A151 151 0 1 0 199 -350" fill="none" stroke-width="96"/><circle class="b1f" cx="350" cy="-501" r="48"/><path class="b2" d="M199 -350A151 151 0 1 1 48 -199" fill="none" stroke-width="96"/><circle class="b2f" cx="48" cy="-199" r="48"/></svg>
+  <div class="boot-bar"><i></i></div>
+</div></div>
 <div id="demo-banner" class="demo hide" role="status">Modo demonstração: nada é salvo de verdade e nenhum e-mail é enviado.</div>
 <div id="app"></div>
 <div id="live" class="sr-only" aria-live="polite"></div>
@@ -84,6 +94,10 @@
 <script src="js/applock.js"></script>
 <script src="js/app-reminders.js"></script>
 <script src="js/recorder.js"></script>
+<script src="js/joystick.js"></script>
+<script src="js/guia.js"></script>
+<script src="js/photos.js"></script>
+<script src="js/select-list.js"></script>
 <script src="js/app.js"></script>
 <script src="js/native.js"></script>
 </body>

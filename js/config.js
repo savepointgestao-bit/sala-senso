@@ -6,7 +6,7 @@ window.PSI_CONFIG = {
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InljZG9ub3JkY3RseHBmdGh2aHpzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1OTE0MDcsImV4cCI6MjEwODE2NzQwN30.bTgRBL778jbRiUKdY3oyZCBviu-SMmgOsFZuePXmKHU',
   appName: 'Senso',
   /* Endereco publico do portal (usado no link de convite dentro do app e quando o portal roda fora de http). Troque quando houver dominio proprio. */
-  portalUrl: 'https://savepointgestao-bit.github.io/sala-senso/',
+  portalUrl: 'https://app.sensogestao.com.br/',
   docVersion: '1.0',
   /* TEMPORARIO: true libera print de tela no app (desliga o bloqueio ao abrir e esconde a chave na tela do PIN). Volte para false no proximo commit. */
   printsLiberados: true,

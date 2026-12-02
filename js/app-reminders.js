@@ -59,13 +59,6 @@
             text: dayWord(t, day) + ' às ' + hm + (a.mode === 'online' ? ', online' : '') });
         }
       }
-      if (L.evo) {
-        var te = en + 10 * 60000;
-        if (te > now - SIX) {
-          items.push({ id: 'e' + a.id + '@' + te, t: te, title: 'Sessão para registrar',
-            text: nm ? 'Registre a sessão com ' + nm + ' (' + hm + ').' : 'Registre a sessão das ' + hm + '.' });
-        }
-      }
     });
     if (L.sum) {
       var t0 = T.dayOf(now);
@@ -110,7 +103,7 @@
   }
   function clearAll() { if (lastJson !== EMPTY) push([]); }
 
-  var ctxNow = null, timer = null, lastSync = 0, seq = 0;
+  var ctxNow = null, timer = null, lastSync = 0, seq = 0, lastKind, lastWho;
   function kindOf(ctx) {
     if (!ctx || !ctx.me || !ctx.me.profile) return null;
     if (ctx.admin && (ctx.mode || 'admin') === 'admin') return null;     /* equipe no modo Administrador nao tem agenda */
@@ -225,9 +218,7 @@
         L.sumAt = sumAt.input.value; store(L, ctx); soon(true, 400);
       });
       var sumT = UI.toggle({ value: L.sum, label: 'Resumo da agenda do dia', onChange: function (v) { L.sum = v; store(L, ctx); sumBox.classList.toggle('hide', !v); soon(true, 400); } });
-      var evoT = UI.toggle({ value: L.evo, label: 'Lembrar de registrar a sessão', onChange: function (v) { L.evo = v; store(L, ctx); soon(true, 400); } });
-      more.appendChild(h('div', { class: 'group' }, swRow('calendar-days', 'Resumo da agenda do dia', 'Um aviso de manhã com as sessões do dia', sumT),
-        swRow('notebook-pen', 'Lembrar de registrar a sessão', 'Um aviso 10 minutos depois do fim, se a sessão ainda não foi baixada', evoT)));
+      more.appendChild(h('div', { class: 'group' }, swRow('calendar-days', 'Resumo da agenda do dia', 'Um aviso de manhã com as sessões do dia', sumT)));
       more.appendChild(sumBox);
     }
 
@@ -260,7 +251,16 @@
   };
 
   window.AppReminders = {
-    touch: function (ctx) { ctxNow = ctx; if (kindOf(ctx)) soon(false); },
+    /* Trocou de papel (modo de teste da equipe: Psicólogo, Paciente, Admin) ou de conta: os avisos do papel anterior saem na hora
+       e os do papel novo são refeitos (bug de 30/11: no modo Paciente chegavam avisos de psicólogo). */
+    touch: function (ctx) {
+      ctxNow = ctx;
+      var k = kindOf(ctx), who = ctx && ctx.me && ctx.me.profile ? ctx.me.profile.id : null;
+      var changed = k !== lastKind || who !== lastWho;
+      lastKind = k; lastWho = who;
+      if (!k) { if (changed) { seq++; clearTimeout(timer); push([]); } return; }
+      if (changed) { seq++; lastSync = 0; push([]); soon(true, 300); } else soon(false);
+    },
     soon: soon,
     build: { pro: buildPro, patient: buildPatient }
   };

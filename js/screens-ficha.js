@@ -27,7 +27,6 @@
       return b;
     });
     sh = UI.sheet({ title: 'Situação de ' + UI.firstName(R.full_name), content: [
-      h('p', { class: 'muted' }, 'Quem está de alta, interrompeu ou foi encaminhado sai dos avisos de aniversário. Nada é apagado, e você pode voltar para Ativo quando quiser.'),
       h('div', { class: 'group', role: 'radiogroup', 'aria-label': 'Situação do paciente' }, rows), general] });
     return sh;
   };
@@ -67,7 +66,6 @@
     var edit = h('button', { type: 'button', class: 'btn ghost auto', onclick: onEdit }, UI.svg('pencil', 18), any ? 'Editar ficha' : 'Preencher ficha');
     var box = h('section', { class: 'card' }, h('h2', null, 'Ficha completa'));
     if (!any) {
-      box.appendChild(h('p', { class: 'muted' }, 'Identificação, atendimento, queixa e histórico. Só você vê, cifrado.'));
       box.appendChild(edit);
       return [box];
     }
@@ -87,7 +85,7 @@
     var c = cl(F), d = F.defaults || {}, minor = !!R.minor, today = UI.today();
     var sh;
 
-    var social = UI.field({ label: 'Nome social', optional: true, autocapitalize: 'words', maxlength: 120, value: F.social_name || '', hint: 'Se preencher, é o nome que aparece nas telas.' });
+    var social = UI.field({ label: 'Nome social', optional: true, autocapitalize: 'words', maxlength: 120, value: F.social_name || '' });
     var cpf = C.cpfField({ label: 'CPF', optional: true, value: c.cpf || '' });
     var gender = UI.field({ label: 'Gênero', type: 'select', options: C.listOpts(C.LISTS.gender), value: c.gender || '' });
     var civil = UI.field({ label: 'Estado civil', type: 'select', options: C.listOpts(C.LISTS.civil), value: c.civil || '' });
@@ -104,7 +102,7 @@
     var ePhone = UI.phoneField({ label: 'Celular de emergência', optional: true, value: c.emerg_phone || '' });
 
     var careType = UI.field({ label: 'Tipo de atendimento', type: 'select', options: C.opts(C.LABEL.care), value: F.care_type || 'individual' });
-    var parts = UI.field({ label: 'Participantes', type: 'textarea', rows: 2, cls: 'short', maxlength: 500, value: c.participants || '', hint: 'Quem participa das sessões (casal, família ou grupo).' });
+    var parts = UI.field({ label: 'Participantes', type: 'textarea', rows: 2, cls: 'short', maxlength: 500, value: c.participants || '' });
     var partsBox = h('div', { class: 'hide' }, parts.el);
     var started = UI.field({ label: 'Início do acompanhamento', type: 'date', min: '1900-01-01', value: F.started_on || '' });
     var modality = UI.field({ label: 'Modalidade', type: 'select', options: C.opts(C.LABEL.modality, 'Não definida'), value: F.modality || '' });
@@ -112,17 +110,17 @@
     var mins = UI.field({ label: 'Duração da sessão (min)', inputmode: 'numeric', maxlength: 3, value: F.session_minutes != null ? String(F.session_minutes) : '',
       placeholder: d.minutes ? 'Padrão: ' + d.minutes : '' });
     var price = UI.field({ label: 'Valor da sessão (R$)', inputmode: 'decimal', maxlength: 10, value: C.moneyText(F.session_price_cents),
-      placeholder: d.price_cents != null ? 'Padrão: ' + C.moneyText(d.price_cents) : '150,00', hint: 'Se ficar em branco, vale o valor padrão da sua agenda.' });
+      placeholder: d.price_cents != null ? 'Padrão: ' + C.moneyText(d.price_cents) : '150,00' });
     var pref = UI.field({ label: 'Preferência de horário', optional: true, maxlength: 100, value: c.pref_time || '', placeholder: 'Terças à tarde' });
     var insurance = UI.field({ label: 'Convênio', optional: true, maxlength: 100, value: c.insurance || '' });
     var referred = UI.field({ label: 'Encaminhado por', optional: true, maxlength: 120, value: c.referred_by || '' });
     var payer = UI.field({ label: 'Quem paga as sessões', type: 'select', options: C.opts(C.LABEL.payer), value: F.payer || 'self' });
     var pName = UI.field({ label: 'Nome de quem paga', optional: true, maxlength: 120, autocapitalize: 'words', value: c.payer_name || '' });
-    var pCpf = C.cpfField({ label: 'CPF de quem paga', optional: true, value: c.payer_cpf || '', hint: 'Sai no recibo no lugar do CPF do paciente.' });
+    var pCpf = C.cpfField({ label: 'CPF de quem paga', optional: true, value: c.payer_cpf || '' });
     var payerBox = h('div', { class: 'hide' }, pName.el, pCpf.el);
 
     var complaint = UI.field({ label: 'Queixa principal', type: 'textarea', rows: 4, cls: 'mid', maxlength: 4000, value: c.complaint || '' });
-    var history = UI.field({ label: 'Histórico', type: 'textarea', rows: 5, maxlength: 12000, value: c.history || '', hint: 'Histórico de saúde, familiar e de tratamentos anteriores.' });
+    var history = UI.field({ label: 'Histórico', type: 'textarea', rows: 5, maxlength: 12000, value: c.history || '' });
     var cid = UI.field({ label: 'CID ou hipótese diagnóstica', optional: true, maxlength: 200, value: c.cid || '' });
     var notes = UI.field({ label: 'Observações', type: 'textarea', rows: 3, cls: 'short', maxlength: 4000, value: c.notes || '' });
 
@@ -188,7 +186,6 @@
         general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora. Tente de novo.')));
       });
     } },
-      UI.notice('info', 'Preencha o que fizer sentido. Tudo é opcional e fica cifrado, só você vê.'),
       section('Identificação', [social.el, h('div', { class: 'grid2' }, cpf.el, gender.el, civil.el, edu.el), job.el]),
       section('Contato', [address.el, city.el]),
       section('Responsável e emergência', respNodes.concat([h('div', { class: 'grid2' }, eName.el, ePhone.el)])),
@@ -205,11 +202,11 @@
     var body = h('div', null, UI.loading()), sh = UI.sheet({ title: 'Dados profissionais e recibos', content: body, wide: true });
     API.pro.settings().then(function (st) {
       clear(body);
-      var doc = C.docField({ label: 'CPF ou CNPJ', optional: true, value: st.document || '', hint: 'Sai no recibo, junto com o seu CRP.' });
+      var doc = C.docField({ label: 'CPF ou CNPJ', optional: true, value: st.document || '' });
       var address = UI.field({ label: 'Endereço do consultório', optional: true, maxlength: 200, autocapitalize: 'words', value: st.address || '' });
       var city = UI.field({ label: 'Cidade', optional: true, maxlength: 80, autocapitalize: 'words', value: st.city || '' });
-      var foot = UI.field({ label: 'Rodapé do recibo', type: 'textarea', rows: 3, cls: 'short', maxlength: 300, value: st.receipt_footer || '', hint: 'Por exemplo: "Recibo para fins de reembolso junto ao plano de saúde."' });
-      var auto = UI.checkbox({ label: 'Gerar o recibo sozinho quando eu marcar a sessão como paga' });
+      var foot = UI.field({ label: 'Rodapé do recibo', type: 'textarea', rows: 3, cls: 'short', maxlength: 300, value: st.receipt_footer || '' });
+      var auto = UI.checkbox({ label: 'Gerar o recibo sozinho quando eu marcar a sessão como paga', sw: true });
       auto.input.checked = !!st.receipt_auto;
       var sig = st.signature || null, sigBox = h('div', { class: 'sig-box' }), sigErr = h('div', { class: 'err hide', role: 'alert' });
       var drop;
