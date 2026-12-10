@@ -35,7 +35,7 @@
     o = o || {};
     var appt = o.appt || null, rec = o.record || null;
     var area = h('div', null, UI.loading());
-    var sh = UI.sheet({ title: appt ? 'Remarcar ou editar' : 'Marcar consulta', content: area, page: true });   /* exemplo de tela cheia (30/11) */
+    var sh = UI.sheet({ title: appt ? 'Remarcar ou editar' : 'Marcar consulta', content: area, page: true, onClose: o.onClose });   /* exemplo de tela cheia (30/11) */
     Promise.all([API.agenda.get(), appt || rec ? Promise.resolve(null) : API.pro.patients(), !appt && rec ? API.pro.ficha(rec.id).catch(function () { return null; }) : Promise.resolve(null)]).then(function (r) {
       var set = r[0].settings, patients = r[1], fic = r[2];
       /* Valor, duração e modalidade da ficha do paciente valem no lugar dos padrões da agenda. */
@@ -317,7 +317,11 @@
       a.price_cents != null ? h('span', { class: 'meta' }, UI.svg('banknote', 14), UI.money(a.price_cents) + (a.payment_status === 'paid' ? ' (pago)' : '')) : null,
       a.series_id ? h('span', { class: 'meta' }, UI.svg('refresh-cw', 14), a.series_after > 0 ? 'Repete, mais ' + a.series_after : 'Última da série') : null);
     sh = UI.sheet({ title: a.full_name, page: true, content: [h('p', { class: 'lead mb0' }, T.whenLabel(a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at), ' ', h('span', { class: 'badge ' + st[0] }, st[1]), a.status === 'scheduled' && a.patient_confirmed_at ? h('span', { class: 'badge ok' }, UI.svg('circle-check', 14), 'Confirmou presença') : null), metas,
-      a.patient_note ? UI.notice('info', 'Recado do paciente: ' + a.patient_note) : null, h('div', { class: 'group' }, rows)], focus: null });
+      a.patient_note ? UI.notice('info', 'Recado do paciente: ' + a.patient_note) : null,
+      a.checkin_mood ? h('div', { class: 'checkin-box' }, h('span', { class: 'mood-face m' + a.checkin_mood, 'aria-hidden': 'true' }, UI.svg(['frown', 'annoyed', 'meh', 'smile', 'laugh'][a.checkin_mood - 1], 22)),
+        h('div', { class: 'grow' }, h('b', null, 'Chegando: ' + ['muito mal', 'mal', 'mais ou menos', 'bem', 'muito bem'][a.checkin_mood - 1]), a.checkin_note ? h('p', { class: 'mb0' }, a.checkin_note) : null)) : null,
+      a.payment_claimed_at && a.payment_status !== 'paid' ? UI.notice('info', UI.firstName(a.full_name) + ' avisou que pagou' + (a.has_proof ? ' e mandou o comprovante (Financeiro, A receber).' : '.')) : null,
+      h('div', { class: 'group' }, rows)], focus: null });
     return sh;
   }
   S.apptSheet = apptSheet;
@@ -408,6 +412,10 @@
     return out;
   }
 
+  /* cor fixa por paciente (08/12): a mesma pessoa tem sempre a mesma cor */
+  var PCOLORS = ['#1f7a5c', '#2d6cdf', '#8a4fd1', '#c2410c', '#0e7490', '#b8336a', '#4d7c0f', '#a16207', '#5b5bd6', '#be123c'];
+  function pcolor(id) { var n = 0; String(id || '').split('').forEach(function (c) { n = (n * 31 + c.charCodeAt(0)) >>> 0; }); return PCOLORS[n % PCOLORS.length]; }
+  function tint(el, a) { el.style.setProperty('--pc', pcolor(a.record_id || a.patient_id || a.full_name)); return el; }
   function sty(el, css) { Object.keys(css).forEach(function (k) { el.style[k] = css[k]; }); return el; }   /* CSP: sem atributo style */
   function weekPanel(state, startDay) {
     /* mês por padrão, como o Google Agenda (30/11); vindo de um dia (?d=), abre o dia */
@@ -484,7 +492,10 @@
 
         if (view === 'mes') {
           var mon = cur.slice(0, 7);
-          function openDay(d) { cur = d; view = 'dia'; seg.set('dia'); draw(); }
+          function openDay(d, cell) {
+            if (cell) cell.classList.add('picked');
+            setTimeout(function () { cur = d; view = 'dia'; seg.set('dia'); draw(); }, cell ? 160 : 0);
+          }
           body.appendChild(h('div', { class: 'gmon-heads', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4, 5, 6].map(function (i) { return h('span', null, T.WEEK3[i]); })));
           var grid = h('div', { class: 'gmon', role: 'grid', 'aria-label': titleTxt.textContent });
           perDay.forEach(function (p) {
@@ -493,10 +504,10 @@
             var closedAll = p.blocks.some(function (x) { return x.e - x.s >= 24 * 60; });
             var cell = h('button', { type: 'button', class: 'gmon-day' + (out ? ' out' : '') + (isT ? ' today' : '') + (closedAll ? ' closed' : ''), role: 'gridcell',
               'aria-label': T.dayLabel(p.day) + (its.length ? ', ' + its.length + (its.length === 1 ? ' consulta' : ' consultas') : '') + (closedAll ? ', fechado' : ''),
-              onclick: function () { openDay(p.day); } },
+              onclick: function (ev) { openDay(p.day, ev.currentTarget); } },
               h('span', { class: 'dn' }, String(+p.day.slice(8, 10))),
               its.slice(0, 3).map(function (it) {
-                return h('span', { class: 'gmon-ev ev-' + it.a.status }, h('b', null, hm(it.s)), ' ' + UI.firstName(it.a.full_name));
+                return tint(h('span', { class: 'gmon-ev ev-' + it.a.status }, UI.firstName(it.a.full_name)), it.a);
               }),
               its.length > 3 ? h('span', { class: 'gmon-more' }, '+' + (its.length - 3)) : null);
             grid.appendChild(cell);
@@ -535,6 +546,7 @@
               view === 'dia' ? h('span', { class: 'm' }, hm(it.s) + ' a ' + hm(it.e) + ', ' + (MODE[a.mode] || a.mode)) : null,
               view === 'dia' ? h('span', { class: 'm' }, [st[1]].concat(a.status === 'scheduled' && a.patient_confirmed_at ? ['Confirmou presença'] : [],
                 a.price_cents != null && a.payment_status === 'paid' ? [UI.money(a.price_cents) + ' (pago)'] : [], a.series_id ? ['Repete'] : []).join(' · ')) : null);
+            tint(ev, a);
             sty(ev, { top: px(it.s) + 'px', height: Math.max(22, px(it.e) - px(it.s) - 2) + 'px', left: 'calc(' + (it.lane * w) + '% + 2px)', width: 'calc(' + w + '% - 4px)' });
             col.appendChild(ev);
           });
@@ -545,8 +557,14 @@
           col.addEventListener('click', function (e) {
             if (e.target !== col && !e.target.classList.contains('gcal-work') && !e.target.classList.contains('gcal-line')) return;
             var r0 = col.getBoundingClientRect(), y = e.clientY - r0.top;
-            var min = lo + Math.floor(y / HOUR_PX * 2) * 30;
-            S.newAppointmentSheet({ day: p.day, time: hm(Math.max(0, Math.min(23 * 60 + 30, min))), onDone: reload });
+            var min = Math.max(0, Math.min(23 * 60 + 30, lo + Math.floor(y / HOUR_PX * 2) * 30));
+            /* seleção do horário, como no Google Agenda: o bloco aparece, fica marcado e some ao fechar */
+            Array.prototype.forEach.call(body.querySelectorAll('.gcal-pick'), function (x) { x.remove(); });
+            var pick = sty(h('div', { class: 'gcal-pick', 'aria-hidden': 'true' }, h('span', null, hm(min))), { top: px(min) + 'px', height: Math.max(22, px(min + 50) - px(min) - 2) + 'px' });
+            col.appendChild(pick);
+            setTimeout(function () {
+              S.newAppointmentSheet({ day: p.day, time: hm(min), onDone: reload, onClose: function () { pick.classList.add('bye'); setTimeout(function () { pick.remove(); }, 180); } });
+            }, 220);
           });
           return col;
         });
@@ -640,7 +658,7 @@
       WEEK_ORDER.forEach(function (d) { hours[d] = []; });
       g.hours.forEach(function (x) { hours[x.weekday].push({ starts: x.starts, ends: x.ends }); });
 
-      var enabled = UI.toggle({ value: s.booking_enabled, label: 'Receber pedidos de consulta pelo Senso' });
+      var enabled = UI.toggle({ value: s.booking_enabled, label: 'Receber pedidos de consulta pelo Senso', onChange: function () { later(); } });
       var inP = UI.checkbox({ label: 'Atendo presencialmente', sw: true }), onl = UI.checkbox({ label: 'Atendo online', sw: true });
       inP.input.checked = !!s.accepts_in_person; onl.input.checked = !!s.accepts_online;
       function choice(label, key, opts, value) { return UI.field({ label: label, type: 'select', options: opts.map(function (o) { return [String(o[0]), o[1]]; }), value: String(value) }); }
@@ -662,26 +680,32 @@
         WEEK_ORDER.forEach(function (d) {
           var list = hours[d];
           var rows = list.map(function (r, i) {
-            var a = h('input', { type: 'time', value: r.starts, 'aria-label': WEEK_NAME[d] + ', começa às', onchange: function () { r.starts = a.value; } });
-            var b = h('input', { type: 'time', value: r.ends, 'aria-label': WEEK_NAME[d] + ', termina às', onchange: function () { r.ends = b.value; } });
+            var a = h('input', { type: 'time', value: r.starts, 'aria-label': WEEK_NAME[d] + ', começa às' });
+            var b = h('input', { type: 'time', value: r.ends, 'aria-label': WEEK_NAME[d] + ', termina às' });
+            /* o seletor de hora do Android nem sempre dispara "change": escuta os dois (08/12) */
+            ['input', 'change', 'blur'].forEach(function (evn) { a.addEventListener(evn, function () { r.starts = a.value; }); b.addEventListener(evn, function () { r.ends = b.value; }); });
             return h('div', { class: 'hours-row' }, a, h('span', { class: 'muted' }, 'até'), b,
-              h('button', { type: 'button', class: 'linkbtn small danger-link', 'aria-label': 'Remover horário de ' + WEEK_NAME[d], onclick: function () { list.splice(i, 1); drawHours(); } }, 'Remover'));
+              h('button', { type: 'button', class: 'linkbtn small danger-link', 'aria-label': 'Remover horário de ' + WEEK_NAME[d], onclick: function () { list.splice(i, 1); drawHours(); later(); } }, 'Remover'));
           });
           hoursBox.appendChild(h('div', { class: 'hours-day' }, h('div', { class: 'hours-name' }, h('b', null, WEEK_NAME[d])),
             h('div', { class: 'grow' }, rows.length ? rows : h('span', { class: 'muted small' }, 'Não atende'),
-              h('button', { type: 'button', class: 'linkbtn small', onclick: function () { list.push(list.length ? { starts: '14:00', ends: '18:00' } : { starts: '09:00', ends: '12:00' }); drawHours(); } }, '+ Adicionar horário'))));
+              h('button', { type: 'button', class: 'linkbtn small', onclick: function () { list.push(list.length ? { starts: '14:00', ends: '18:00' } : { starts: '09:00', ends: '12:00' }); drawHours(); later(); } }, '+ Adicionar horário'))));
         });
       }
       drawHours();
       var preset = h('button', { type: 'button', class: 'btn ghost sm auto', onclick: function () {
-        [1, 2, 3, 4, 5].forEach(function (d) { hours[d] = [{ starts: '09:00', ends: '12:00' }, { starts: '14:00', ends: '18:00' }]; }); drawHours();
+        [1, 2, 3, 4, 5].forEach(function (d) { hours[d] = [{ starts: '09:00', ends: '12:00' }, { starts: '14:00', ends: '18:00' }]; }); drawHours(); later();
       } }, 'Preencher segunda a sexta (9h às 12h e 14h às 18h)');
 
       var general = h('div', { 'aria-live': 'polite' });
       var save = UI.button('Salvar', { type: 'submit' });
-      save.classList.add('mt16');
-      var form = h('form', { novalidate: true, onsubmit: function (ev) {
-        ev.preventDefault(); general.textContent = '';
+      save.classList.add('mt16', 'hide');   /* salva sozinho; o botão fica só para o Enter */
+      /* salva sozinho a cada mudança (08/12): nada se perde por esquecer o botão */
+      var timer = null, saving = false, again = false;
+      function later() { clearTimeout(timer); timer = setTimeout(doSave, 900); }
+      function doSave() {
+        if (saving) { again = true; return; }
+        general.textContent = '';
         if (!inP.checked() && !onl.checked()) { general.appendChild(UI.notice('warn', 'Marque pelo menos um tipo de atendimento.')); return; }
         var cents = parseMoney(price.value());
         if (cents !== null && isNaN(cents)) { price.setError('Confira o valor.'); price.input.focus(); return; }
@@ -695,12 +719,13 @@
           }
         }
         if (enabled.get() && !list.length) { general.appendChild(UI.notice('warn', 'Para receber pedidos, coloque pelo menos um horário de atendimento.')); return; }
-        UI.busy(save, true);
+        saving = true; UI.busy(save, true);
         API.agenda.save({ booking_enabled: enabled.get(), session_minutes: +sess.value(), buffer_minutes: +buf.value(), step_minutes: +step.value(), min_notice_hours: +notice.value(),
           max_days_ahead: +ahead.value(), price_cents: cents, accepts_in_person: inP.checked(), accepts_online: onl.checked(), office_note: office.value().trim(), hours: list })
-          .then(function () { UI.busy(save, false); UI.toast('Horários salvos.', 'circle-check'); })
-          .catch(function (e) { UI.busy(save, false); Diag.error('salvar-agenda', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora.'))); });
-      } },
+          .then(function () { saving = false; UI.busy(save, false); UI.toast('Salvo.', 'circle-check'); if (again) { again = false; doSave(); } })
+          .catch(function (e) { saving = false; again = false; UI.busy(save, false); Diag.error('salvar-agenda', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora.'))); });
+      }
+      var form = h('form', { novalidate: true, onsubmit: function (ev) { ev.preventDefault(); clearTimeout(timer); doSave(); } },
         h('section', { class: 'card' }, h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Receber pedidos de consulta pelo Senso'), h('span', { class: 's' }, 'Seus pacientes confirmados escolhem um horário livre e você aprova.')), enabled.el),
           h('div', { class: 'mt16' }, inP.el, onl.el)),
         h('section', { class: 'card' }, h('h2', null, 'Horários de atendimento'), hoursBox, h('div', { class: 'mt16' }, preset)),
@@ -708,6 +733,8 @@
         h('section', { class: 'card' }, h('h2', null, 'Valor e local'), price.el, office.el,
           h('p', { class: 'small muted mb0' }, 'Pagamento pelo Senso: em breve. Por enquanto você registra o pagamento na consulta.')),
         general, save);
+      form.addEventListener('change', later);
+      form.addEventListener('input', function (e) { if (e.target.type === 'time') later(); });
       box.appendChild(form);
     }).catch(function (e) { Diag.error('ajustes-agenda', e); clear(box); box.appendChild(UI.notice('bad', 'Não foi possível carregar os ajustes agora.')); });
     return box;
@@ -768,7 +795,6 @@
     var node = S.shell(ctx, 'avaliacoes', [UI.backLink('#/conta/atendimento', 'Atendimento'), UI.pageHead('Avaliações'), holder]);
     API.pro.reviews().then(function (r) {
       clear(holder);
-      holder.appendChild(UI.notice('info', 'As avaliações são anônimas. Você não vê quem avaliou nem qual consulta foi.'));
       if (r.hidden) {
         holder.appendChild(UI.empty('star', 'Ainda é cedo para mostrar', 'Para proteger o anonimato, a média e os comentários só aparecem a partir de ' + r.needed + ' avaliações. Você tem ' + r.count + '.'));
         return;
@@ -777,6 +803,8 @@
       holder.appendChild(h('div', { class: 'stat-row' }, h('div', { class: 'stat' }, h('b', null, Charts.fmt1(r.avg) + ' / 5'), h('span', null, 'média geral')), h('div', { class: 'stat' }, h('b', null, String(r.count)), h('span', null, r.count === 1 ? 'avaliação' : 'avaliações'))));
       holder.appendChild(h('div', { class: 'card' }, h('div', { class: 'row-gap' }, st.el, h('b', null, Charts.fmt1(r.avg))), h('h2', { class: 'mt16' }, 'Como ficaram as notas'),
         Charts.bars([5, 4, 3, 2, 1].map(function (s) { return { label: s + (s === 1 ? ' estrela' : ' estrelas'), value: (r.distribution || {})[s] || 0 }; }), { max: Math.max(1, r.count), int: true, label: 'Quantidade de avaliações por nota' })));
+      var ab = S.aspectBars ? S.aspectBars(r.aspects) : null;
+      if (ab) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Por aspecto'), ab));
       if (r.by_month && r.by_month.length) {
         holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Média por mês'),
           Charts.bars(r.by_month.map(function (m) { return { label: T.MON3[+m.month.slice(5, 7) - 1] + '/' + m.month.slice(2, 4), value: m.avg, sub: '(' + m.n + ')' }; }), { mood: true, label: 'Média de estrelas por mês' })));
@@ -883,9 +911,39 @@
     return holder;
   }
 
+  /* Pix (08/12): opcional. O paciente vê o "copia e cola" e o QR com o valor da consulta. */
+  var PIX_TYPES = [['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['phone', 'Celular'], ['email', 'E-mail'], ['random', 'Chave aleatória']];
+  function pixCard() {
+    var holder = h('section', { class: 'card', 'data-pix': '' }, UI.loading());
+    API.agenda.pixGet().then(function (cur) {
+      clear(holder);
+      var type = UI.field({ label: 'Tipo de chave', type: 'select', value: cur ? Pix.keyType(cur.key) : 'cpf', options: PIX_TYPES });
+      var key = UI.field({ label: 'Chave Pix', value: cur ? cur.key.replace(/^\+55/, '') : '', maxlength: 80, autocomplete: 'off' });
+      var name = UI.field({ label: 'Nome de quem recebe', value: cur ? cur.name : '', maxlength: 25 });
+      var city = UI.field({ label: 'Cidade', value: cur ? cur.city : '', maxlength: 15 });
+      var general = h('div', { 'aria-live': 'polite' });
+      var save = UI.button('Salvar Pix', { type: 'submit', auto: true });
+      var del = cur ? h('button', { type: 'button', class: 'linkbtn small danger-link', onclick: function () {
+        API.agenda.pixSet('').then(function () { UI.toast('Pix removido.', 'circle-check'); holder.replaceWith(pixCard()); }).catch(function (e) { UI.toast(UI.errorText(e)); });
+      } }, 'Remover Pix') : null;
+      var form = h('form', { novalidate: true, onsubmit: function (ev) {
+        ev.preventDefault(); general.textContent = ''; key.setError(''); name.setError(''); city.setError('');
+        var k = Pix.normalizeKey(type.value(), key.value());
+        if (!k) { key.setError('Chave inválida para o tipo escolhido.'); return; }
+        if (!name.value().trim()) { name.setError('Digite o nome.'); return; }
+        if (!city.value().trim()) { city.setError('Digite a cidade.'); return; }
+        UI.busy(save, true);
+        API.agenda.pixSet(k, Pix.ascii(name.value(), 25), Pix.ascii(city.value(), 15)).then(function () { UI.busy(save, false); UI.toast('Pix salvo.', 'circle-check'); })
+          .catch(function (e) { UI.busy(save, false); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora.'))); });
+      } }, h('h2', null, 'Pix'), type.el, key.el, name.el, city.el, general, h('div', { class: 'btn-row' }, save, del));
+      holder.appendChild(form);
+    }).catch(function (e) { Diag.error('pix', e); clear(holder); holder.appendChild(UI.notice('bad', 'Não foi possível carregar o Pix agora.')); });
+    return holder;
+  }
+
   S.service = function (ctx) {
     return S.shell(ctx, 'atendimento', [UI.backLink('#/conta/atendimento', 'Atendimento'), UI.pageHead('WhatsApp, link e avisos'),
-      whatsappCard(), waRemindersCard(ctx), S.inviteCard(), prefsCard(),
+      whatsappCard(), waRemindersCard(ctx), pixCard(), S.inviteCard(), prefsCard(),
       h('a', { class: 'cta-card strip', href: '#/agenda?aba=ajustes' }, h('span', { class: 'ico-box' }, UI.svg('calendar-days', 22)), h('div', { class: 'grow' }, h('div', { class: 't' }, 'Horários e valor da consulta')), h('span', { class: 'btn auto sm' }, 'Abrir'))]);
   };
 })();

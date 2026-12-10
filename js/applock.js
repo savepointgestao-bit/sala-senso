@@ -211,42 +211,155 @@
     if (/^\d$/.test(ev.key)) { p.press(ev.key); ev.preventDefault(); } else if (ev.key === 'Backspace') { p.press('back'); ev.preventDefault(); }
   });
 
+  /* ---------------------------------------------------------------- senha e padrão (08/12): além do PIN */
+  var KIND = { pin: ['PIN', 'o PIN', 'Digite seu PIN', 'PIN incorreto. Tente de novo.'],
+               password: ['Senha', 'a senha', 'Digite sua senha', 'Senha incorreta. Tente de novo.'],
+               pattern: ['Padrão', 'o padrão', 'Desenhe seu padrão', 'Padrão incorreto. Tente de novo.'] };
+  function kindOf() { return (cfg && cfg.kind) || 'pin'; }
+  function forgotLabel() { return 'Esqueci ' + (kindOf() === 'pin' ? 'meu PIN' : kindOf() === 'password' ? 'minha senha' : 'meu padrão'); }
+  function passPad(o) {
+    var busy = false, off = false;
+    var sub = h('div', { class: 'pin-sub', role: 'status', 'aria-live': 'polite' });
+    var inp = h('input', { type: 'password', class: 'al-pass', autocomplete: o.create ? 'new-password' : 'current-password', 'aria-label': 'Senha', maxlength: '64' });
+    var go = UI.button(o.create ? 'Continuar' : 'Desbloquear', { type: 'submit' });
+    var el = h('form', { class: 'al-passform', novalidate: true, onsubmit: function (ev) {
+      ev.preventDefault();
+      if (busy || off || !inp.value) return;
+      busy = true;
+      Promise.resolve().then(function () { return o.onDone(inp.value, api); }).catch(function () { /* o chamador trata */ }).then(function () { busy = false; });
+    } }, sub, inp, go);
+    var api = {
+      el: el, len: function () { return 0; },
+      setChoices: function () {},
+      reset: function (msg, bad) { inp.value = ''; if (msg !== undefined) { sub.textContent = msg || ''; sub.classList.toggle('bad', !!bad); } setTimeout(function () { try { inp.focus(); } catch (e) { /* ignore */ } }, 30); },
+      shake: function () { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); },
+      disable: function (on) { off = !!on; inp.disabled = !!on; go.disabled = !!on; },
+      press: function () {}, destroy: function () {}
+    };
+    api.reset(o.sub || '');
+    return api;
+  }
+  function patternPad(o) {
+    var off = false, seq = [], drawing = false;
+    var sub = h('div', { class: 'pin-sub', role: 'status', 'aria-live': 'polite' });
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'pat-lines'); svg.setAttribute('viewBox', '0 0 300 300'); svg.setAttribute('aria-hidden', 'true');
+    var line = document.createElementNS(NS, 'polyline'); svg.appendChild(line);
+    var grid = h('div', { class: 'pat-grid', role: 'group', 'aria-label': 'Desenhe o padrão ligando os pontos' }, svg);
+    var dots = [];
+    for (var i = 0; i < 9; i++) dots.push(grid.appendChild(h('span', { class: 'pat-dot', 'data-i': String(i + 1) }, h('i'))));
+    function center(i) { return [50 + (i % 3) * 100, 50 + Math.floor(i / 3) * 100]; }
+    function paint(extra) {
+      var pts = seq.map(function (n) { return center(n - 1).join(','); });
+      if (extra) pts.push(extra);
+      line.setAttribute('points', pts.join(' '));
+      dots.forEach(function (d, i) { d.classList.toggle('on', seq.indexOf(i + 1) >= 0); });
+    }
+    function hit(ev) {
+      var r = grid.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 300, y = (ev.clientY - r.top) / r.height * 300;
+      for (var i = 0; i < 9; i++) { var c = center(i); if (Math.hypot(c[0] - x, c[1] - y) < 34) return { i: i + 1, xy: x + ',' + y }; }
+      return { i: 0, xy: x + ',' + y };
+    }
+    function add(n) {
+      if (!n || seq.indexOf(n) >= 0) return;
+      var last = seq[seq.length - 1];
+      if (last && passes(last, n)) { var mid = (last + n) / 2; if (seq.indexOf(mid) < 0) seq.push(mid); }   /* pulou um ponto no meio: entra também */
+      seq.push(n);
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* ignore */ }
+    }
+    function passes(a, b) { var ra = Math.floor((a - 1) / 3), ca = (a - 1) % 3, rb = Math.floor((b - 1) / 3), cb = (b - 1) % 3; return (ra + rb) % 2 === 0 && (ca + cb) % 2 === 0; }
+    grid.addEventListener('pointerdown', function (ev) {
+      if (off) return; ev.preventDefault(); drawing = true; seq = []; grid.classList.remove('bad');
+      try { grid.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+      var hh = hit(ev); add(hh.i); paint(hh.xy);
+    });
+    grid.addEventListener('pointermove', function (ev) { if (!drawing) return; var hh = hit(ev); add(hh.i); paint(hh.xy); });
+    function end() {
+      if (!drawing) return; drawing = false; paint();
+      if (!seq.length) return;
+      var v = seq.join('');
+      Promise.resolve().then(function () { return o.onDone(v, api); }).catch(function () { /* o chamador trata */ });
+    }
+    grid.addEventListener('pointerup', end); grid.addEventListener('pointercancel', end);
+    var el = h('div', { class: 'pat-pad' }, sub, grid);
+    var api = {
+      el: el, len: function () { return 0; }, setChoices: function () {},
+      reset: function (msg, bad) { seq = []; paint(); if (msg !== undefined) { sub.textContent = msg || ''; sub.classList.toggle('bad', !!bad); } },
+      shake: function () { grid.classList.add('bad'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); setTimeout(function () { grid.classList.remove('bad'); }, 600); },
+      disable: function (on) { off = !!on; el.classList.toggle('off', !!on); },
+      press: function () {}, destroy: function () {},
+      draw: function (v) { seq = String(v).split('').map(Number); end(); drawing = false; }
+    };
+    api.reset(o.sub || '');
+    return api;
+  }
+  /* o = { kind, len, choices, sub, create, onDone } */
+  function secretPad(o) {
+    var k = o.kind || 'pin';
+    if (k === 'password') return passPad(o);
+    if (k === 'pattern') return patternPad(o);
+    return pinPad(o);
+  }
+
   /* Pad que pede o PIN atual numa janela. Resolve true se acertou, false se cancelou. */
   function askPin(title, sub) {
     return new Promise(function (resolve) {
       var done = false, sh, pad;
       function fin(v) { if (done) return; done = true; resolve(v); }
-      pad = pinPad({ len: cfg.len, sub: sub || 'Digite o PIN atual', onDone: function (pin) {
+      var K = KIND[kindOf()];
+      pad = secretPad({ kind: kindOf(), len: cfg.len, sub: sub || K[2], onDone: function (pin) {
         return checkPin(pin).then(function (r) {
           if (r === 'ok') { fin(true); sh.close('ok'); return; }
           pad.shake();
-          pad.reset(r === 'wait' ? 'Muitas tentativas. Aguarde ' + waitText(waitLeft('lock')) + '.' : 'PIN incorreto. Tente de novo.', true);
+          pad.reset(r === 'wait' ? 'Muitas tentativas. Aguarde ' + waitText(waitLeft('lock')) + '.' : K[3], true);
         });
       } });
-      sh = UI.sheet({ title: title || 'PIN atual', content: [pad.el], onClose: function () { pad.destroy(); fin(false); } });
+      sh = UI.sheet({ title: title || 'Confirme que é você', content: [pad.el], onClose: function () { pad.destroy(); fin(false); } });
     });
   }
 
-  /* Pad para escolher um PIN novo (4 ou 6 digitos, digitar e repetir). onSave(pin) devolve uma Promise. */
+  /* Escolher o bloqueio novo (08/12): PIN de 4 a 8 dígitos, senha ou padrão; digita e repete. onSave(segredo, tipo) devolve uma Promise. */
   function newPinPad(onSave) {
-    var step = 'new', first = '', pad;
-    pad = pinPad({ len: (cfg && cfg.len) || 4, choices: [4, 6], sub: 'Escolha o PIN para abrir o app', onDone: function (pin) {
+    var kind = kindOf(), step = 'new', first = '', pad = null;
+    var holder = h('div', { class: 'al-newpad' });
+    var seg = UI.segmented({ label: 'Tipo de bloqueio', value: kind, options: [['pin', 'PIN'], ['password', 'Senha'], ['pattern', 'Padrão']], onChange: function (v) { kind = v; build(); } });
+    var chooser = h('div', { class: 'al-kind' }, seg.el);
+    var HINT = { pin: 'Escolha um PIN', password: 'Crie uma senha com 6 ou mais caracteres', pattern: 'Ligue pelo menos 4 pontos' };
+    function build() {
+      step = 'new'; first = ''; chooser.classList.remove('hide');
+      if (pad) pad.destroy();
+      UI.clear(holder);
+      pad = secretPad({ kind: kind, create: true, len: kind === 'pin' ? ((cfg && cfg.kind === 'pin' && cfg.len) || 4) : 0, choices: kind === 'pin' ? [4, 6, 8] : null, sub: HINT[kind], onDone: done });
+      holder.appendChild(pad.el);
+      api.pad = pad;
+    }
+    function bad(msg) { pad.shake(); step = 'new'; first = ''; chooser.classList.remove('hide'); if (kind === 'pin') pad.setChoices([4, 6, 8]); pad.reset(msg, true); }
+    function done(v) {
       if (step === 'new') {
-        if (weakPin(pin)) { pad.shake(); pad.reset('Esse PIN é fácil de adivinhar. Escolha outro.', true); return; }
-        first = pin; step = 'confirm'; pad.setChoices(null); pad.reset('Repita o PIN para confirmar'); return;
+        if (kind === 'pin' && weakPin(v)) { bad('Esse PIN é fácil de adivinhar. Escolha outro.'); return; }
+        if (kind === 'password' && v.length < 6) { bad('Use 6 ou mais caracteres.'); return; }
+        if (kind === 'pattern' && v.length < 4) { bad('Ligue pelo menos 4 pontos.'); return; }
+        first = v; step = 'confirm'; chooser.classList.add('hide'); if (kind === 'pin') pad.setChoices(null);
+        pad.reset(kind === 'pin' ? 'Repita o PIN' : kind === 'password' ? 'Repita a senha' : 'Desenhe de novo para confirmar'); return;
       }
-      if (pin !== first) { pad.shake(); step = 'new'; first = ''; pad.setChoices([4, 6]); pad.reset('Os PINs não conferem. Escolha de novo.', true); return; }
-      return onSave(pin, pad);
-    } });
-    return pad;
+      if (v !== first) { bad(kind === 'pin' ? 'Os PINs não conferem. Escolha de novo.' : kind === 'password' ? 'As senhas não conferem. Crie de novo.' : 'Os desenhos não conferem. Desenhe de novo.'); return; }
+      return onSave(v, pad, kind);
+    }
+    var api = {
+      el: h('div', null, chooser, holder), pad: null,
+      shake: function () { pad.shake(); }, reset: function (m, b) { build(); pad.reset(m, b); },
+      destroy: function () { if (pad) pad.destroy(); }, setChoices: function () {}, disable: function (on) { pad.disable(on); }
+    };
+    build();
+    return api;
   }
 
   /* Grava um PIN novo. Mantem digital, tempo e (se pedido) o codigo de recuperacao. */
-  function applyPin(pin, keepRec) {
+  function applyPin(pin, keepRec, kind) {
     var salt = toHex(rnd(16));
     return hashSecret(pin, salt).then(function (hx) {
       var old = cfg || {};
-      cfg = { v: 1, salt: salt, hash: hx, len: pin.length, rec: keepRec ? (old.rec || null) : null, bio: !!old.bio, away: old.away || 0, lock: null, rf: null, nm: who.nm || old.nm || '' };
+      cfg = { v: 1, kind: kind || 'pin', salt: salt, hash: hx, len: pin.length, rec: keepRec ? (old.rec || null) : null, bio: !!old.bio, away: old.away || 0, lock: null, rf: null, nm: who.nm || old.nm || '' };
       if (!save()) { cfg = old.hash ? old : null; throw new Error('save'); }
     });
   }
@@ -322,25 +435,26 @@
     view = 'pad';
     pads.forEach(function (p) { p.destroy(); });
     UI.clear(box);
-    var pad = pinPad({ len: cfg.len, sub: 'Digite seu PIN', onDone: function (pin) {
+    var K = KIND[kindOf()];
+    var pad = secretPad({ kind: kindOf(), len: cfg.len, sub: K[2], onDone: function (pin) {
       return checkPin(pin).then(function (r) {
         if (!locked) return;
         if (r === 'ok') { unlock(); return; }
         pad.shake();
-        if (r === 'wait') countdown(pad); else pad.reset('PIN incorreto. Tente de novo.', true);
+        if (r === 'wait') countdown(pad); else pad.reset(K[3], true);
       });
     } });
     box.appendChild(h('div', { class: 'al-logo' }, UI.logo(44)));
     box.appendChild(h('h1', { class: 'al-hello' }, cfg.nm ? 'Olá, ' + cfg.nm : 'Senso'));
     box.appendChild(pad.el);
     if (cfg.bio && bioStatus() === 'ok') box.appendChild(h('button', { type: 'button', class: 'al-link bio', onclick: function () { tryBio(); } }, UI.svg('fingerprint', 20), 'Usar digital ou rosto'));
-    box.appendChild(h('button', { type: 'button', class: 'al-link', onclick: drawForgot }, 'Esqueci meu PIN'));
+    box.appendChild(h('button', { type: 'button', class: 'al-link', onclick: drawForgot }, forgotLabel()));
     if (waitLeft('lock')) countdown(pad);
   }
   function countdown(pad) {
     var left = waitLeft('lock');
     if (!locked || view !== 'pad' || !pad.el.isConnected) return;
-    if (!left) { pad.disable(false); pad.reset('Digite seu PIN'); return; }
+    if (!left) { pad.disable(false); pad.reset(KIND[kindOf()][2]); return; }
     pad.disable(true); pad.reset('Muitas tentativas. Aguarde ' + waitText(left) + '.', true);
     setTimeout(function () { countdown(pad); }, left > 90000 ? left - 89000 : Math.max(500, Math.min(1000, left + 50)));
   }
@@ -352,17 +466,54 @@
   function subHead(title, text) {
     return [h('div', { class: 'al-logo' }, UI.logo(40)), h('h1', { class: 'al-title' }, title), text ? h('p', { class: 'muted al-text' }, text) : null];
   }
-  function backLink() { return h('button', { type: 'button', class: 'al-link', onclick: drawPad }, 'Voltar'); }
+  function backLink() { return h('button', { type: 'button', class: 'al-link', onclick: function () { if (cfg) drawPad(); else drawSetup(); } }, 'Voltar'); }
+
+  /* Bloqueio obrigatório (08/12): sem bloqueio criado, o app pede um antes de mostrar qualquer coisa. */
+  function setup() {
+    if (cfg || locked || window.__SENSO_NO_LOCKSETUP) return;
+    locked = true; view = 'setup';
+    try { prevFocus = document.activeElement; if (prevFocus && prevFocus.blur) prevFocus.blur(); } catch (e) { prevFocus = null; }
+    box = h('div', { class: 'al-in' });
+    ov = h('div', { class: 'applock', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Proteja o Senso' }, box);
+    document.body.appendChild(ov);
+    setInert(true);
+    document.body.classList.add('is-locked');
+    drawSetup();
+  }
+  function offerBio() {
+    if (!cfg || bioStatus() !== 'ok' || cfg.bio) return;
+    UI.confirmBox({ title: 'Usar digital ou rosto?', text: '', ok: 'Usar', cancel: 'Agora não' }).then(function (yes) {
+      if (!yes) return;
+      bioAuth('Ativar digital ou rosto', 'Confirme para usar no desbloqueio', function (r) { if (r === 'ok') { cfg.bio = true; save(); UI.toast('Digital ou rosto ativado.', 'circle-check'); } });
+    });
+  }
+  function drawSetup() {
+    if (!locked || cfg) return;
+    view = 'setup'; pads.forEach(function (p) { p.destroy(); });
+    UI.clear(box);
+    box.appendChild(h('div', { class: 'al-logo' }, UI.logo(44)));
+    box.appendChild(h('h1', { class: 'al-title' }, 'Proteja o Senso'));
+    var pad = newPinPad(function (v, p2, kind) {
+      return applyPin(v, false, kind).then(function () {
+        unlock();
+        setTimeout(function () { offerRecovery(offerBio); }, 300);
+      }).catch(function () { pad.shake(); pad.reset('Não deu para guardar neste celular. Tente de novo.', true); });
+    });
+    box.appendChild(pad.el);
+    box.appendChild(h('button', { type: 'button', class: 'al-link', onclick: drawLeave }, 'Sair da conta'));
+  }
 
   function drawForgot() {
     if (!locked) return;
     view = 'forgot'; pads.forEach(function (p) { p.destroy(); });
     UI.clear(box);
-    subHead('Esqueci meu PIN', 'Seus dados continuam guardados na sua conta. Escolha como confirmar que é você.').forEach(function (n) { if (n) box.appendChild(n); });
+    subHead(forgotLabel(), 'Seus dados continuam na sua conta. Escolha como confirmar que é você.').forEach(function (n) { if (n) box.appendChild(n); });
     var items = [];
+    items.push(row('mail', 'Receber código por e-mail', null, drawMail));
+    items.push(h('div', { class: 'item off', 'aria-disabled': 'true' }, h('span', { class: 'ico-box' }, UI.svg('message-circle', 20)), h('span', { class: 'grow t' }, 'Receber código por WhatsApp'), h('span', { class: 'badge tag' }, 'Em breve')));
     if (deviceOk()) {
-      items.push(row('smartphone', 'Usar o bloqueio do celular', 'Senha, padrão ou digital do Android', function () {
-        devAuth('Redefinir o PIN do Senso', 'Confirme que é você', function (r) {
+      items.push(row('smartphone', 'Usar o bloqueio do celular', null, function () {
+        devAuth('Redefinir o bloqueio do Senso', 'Confirme que é você', function (r) {
           if (!locked) return;
           if (r === 'ok') drawNew(false);
           else if (r === 'lockout') UI.toast('Muitas tentativas. Espere um pouco e tente de novo.');
@@ -370,10 +521,32 @@
         });
       }));
     }
-    if (cfg.rec) items.push(row('key-round', 'Usar meu código de recuperação', 'O código XXXX-XXXX-XXXX que o app mostrou ao criar o PIN', drawRec));
-    items.push(row('log-out', 'Sair da conta', 'Você entra de novo com e-mail e senha. Nada se perde.', drawLeave, true));
+    if (cfg.rec) items.push(row('key-round', 'Usar meu código de recuperação', null, drawRec));
+    items.push(row('log-out', 'Sair da conta', null, drawLeave, true));
     box.appendChild(h('div', { class: 'group al-list' }, items));
     box.appendChild(backLink());
+  }
+
+  /* Recuperação por e-mail (08/12): código de 6 dígitos no e-mail da conta. */
+  function drawMail() {
+    if (!locked) return;
+    view = 'mail'; UI.clear(box);
+    subHead('Código por e-mail', null).forEach(function (n) { if (n) box.appendChild(n); });
+    var msg = h('p', { class: 'muted al-text', 'aria-live': 'polite' }, 'Enviando...');
+    var f = UI.field({ label: 'Código do e-mail', inputmode: 'numeric', maxlength: 8, autocomplete: 'one-time-code' });
+    var go = UI.button('Continuar', { type: 'submit' });
+    var form = h('form', { class: 'al-form hide', novalidate: true, onsubmit: function (ev) {
+      ev.preventDefault(); f.setError('');
+      if (waitLeft('rf')) { f.setError('Muitas tentativas. Aguarde ' + waitText(waitLeft('rf')) + '.'); return; }
+      UI.busy(go, true);
+      API.lockMailVerify(f.value()).then(function () { UI.busy(go, false); noteRight('rf'); drawNew(false); })
+        .catch(function () { UI.busy(go, false); noteWrong('rf'); f.setError(waitLeft('rf') ? 'Muitas tentativas. Aguarde ' + waitText(waitLeft('rf')) + '.' : 'Código incorreto ou vencido.'); });
+    } }, f.el, go);
+    box.appendChild(msg); box.appendChild(form); box.appendChild(backLink());
+    API.lockMailSend().then(function (email) {
+      msg.textContent = 'Enviamos um código para ' + String(email).replace(/^(.).*(@.*)$/, '$1***$2') + '.';
+      form.classList.remove('hide'); try { f.input.focus(); } catch (e) { /* ignore */ }
+    }).catch(function () { msg.textContent = 'Não deu para enviar o e-mail agora. Tente de novo daqui a pouco.'; });
   }
 
   function drawRec() {
@@ -402,14 +575,14 @@
     if (!locked) return;
     view = 'new'; pads.forEach(function (p) { p.destroy(); });
     UI.clear(box);
-    subHead('Criar um novo PIN', null).forEach(function (n) { if (n) box.appendChild(n); });
-    var pad = newPinPad(function (pin) {
-      return applyPin(pin, !usedCode).then(function () {
+    subHead('Novo bloqueio', null).forEach(function (n) { if (n) box.appendChild(n); });
+    var pad = newPinPad(function (pin, p2, kind) {
+      return applyPin(pin, !usedCode, kind).then(function () {
         var again = usedCode || !cfg.rec;
         unlock();
-        UI.toast('Novo PIN definido.', 'circle-check');
+        UI.toast('Bloqueio atualizado.', 'circle-check');
         if (again) setTimeout(function () { offerRecovery(null); }, 350);
-      }).catch(function () { pad.shake(); pad.reset('Não deu para guardar o PIN neste celular. Tente de novo.', true); });
+      }).catch(function () { pad.shake(); pad.reset('Não deu para guardar neste celular. Tente de novo.', true); });
     });
     box.appendChild(pad.el);
     box.appendChild(backLink());
@@ -469,21 +642,21 @@
     function reload() { draw(); }
     function startNew(change) {
       var pad, sh2;
-      pad = newPinPad(function (pin) {
-        return applyPin(pin, true).then(function () {
-          sh2.close('ok'); say(true, change ? 'PIN alterado.' : 'PIN definido.');
+      pad = newPinPad(function (pin, p2, kind) {
+        return applyPin(pin, true, kind).then(function () {
+          sh2.close('ok'); say(true, change ? 'Bloqueio alterado.' : 'Bloqueio criado.');
           if (!cfg.rec) offerRecovery(reload); else reload();
-        }).catch(function () { pad.shake(); pad.reset('Não deu para guardar o PIN neste celular. Tente de novo.', true); });
+        }).catch(function () { pad.shake(); pad.reset('Não deu para guardar neste celular. Tente de novo.', true); });
       });
-      sh2 = UI.sheet({ title: change ? 'Alterar PIN' : 'Criar PIN', content: [pad.el], onClose: function () { pad.destroy(); } });
+      sh2 = UI.sheet({ title: change ? 'Alterar bloqueio' : 'Criar bloqueio', content: [pad.el], onClose: function () { pad.destroy(); } });
     }
     function draw() {
       UI.clear(sh.body);
       var has = !!cfg, kids = [];
-      kids.push(UI.notice(has ? 'ok' : 'info', has ? 'O app pede o PIN quando você sai dele ou fica parado. Os dados continuam na sua conta.' : 'Com um PIN, ninguém abre o Senso neste celular sem você, mesmo com o aparelho desbloqueado.'));
-      var acts = [UI.button(has ? 'Alterar PIN' : 'Criar PIN', { icon: 'lock', onclick: function () {
+      if (has) kids.push(h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('lock', 20)), h('span', { class: 'grow t' }, 'Tipo de bloqueio'), h('b', null, KIND[kindOf()][0] + (kindOf() === 'pin' ? ' de ' + cfg.len + ' dígitos' : '')))));
+      var acts = [UI.button(has ? 'Alterar bloqueio' : 'Criar bloqueio', { icon: 'lock', onclick: function () {
         if (!has) { startNew(false); return; }
-        askPin('PIN atual', 'Digite o PIN atual para continuar').then(function (ok) { if (ok) startNew(true); });
+        askPin('Confirme que é você').then(function (ok) { if (ok) startNew(true); });
       } })];
       if (has) {
         acts.push(UI.button('Bloquear agora', { variant: 'ghost', onclick: function () { sh.close('lock'); setTimeout(function () { lock(); }, 50); } }));
@@ -492,16 +665,15 @@
 
       if (has) {
         var rec = cfg.rec;
-        kids.push(h('div', { class: 'group-title' }, 'Se esquecer o PIN'));
+        kids.push(h('div', { class: 'group-title' }, 'Se esquecer'));
         kids.push(h('div', { class: 'group' },
           h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('key-round', 20)),
             h('span', { class: 'grow' }, h('span', { class: 't' }, 'Código de recuperação'),
               h('span', { class: 's' }, rec ? 'Gerado em ' + UI.fmtDate(String(rec.at).slice(0, 10)) + '. Gerar outro invalida o anterior.' : 'Gere um código e guarde fora do celular.')),
             h('span', { class: 'badge ' + (rec ? 'ok' : 'warn') + ' tag' }, rec ? 'Gerado' : 'Falta gerar')),
           h('button', { type: 'button', class: 'item', onclick: function () {
-            askPin(rec ? 'Gerar novo código' : 'Gerar código', rec ? 'Digite o PIN. O código atual deixa de valer.' : 'Digite o PIN atual para continuar').then(function (ok) { if (ok) offerRecovery(reload); });
+            askPin(rec ? 'Gerar novo código' : 'Gerar código').then(function (ok) { if (ok) offerRecovery(reload); });
           } }, h('span', { class: 'ico-box' }, UI.svg('rotate-ccw', 20)), h('span', { class: 't' }, rec ? 'Gerar novo código' : 'Gerar código'))));
-        kids.push(h('p', { class: 'small muted' }, deviceOk() ? 'Você também pode criar outro PIN confirmando com o bloqueio do celular. Quem souber o desbloqueio do seu celular consegue fazer isso.' : 'Sem o código, a saída para um PIN esquecido é sair da conta e entrar de novo.'));
 
         var bs = bioStatus();
         if (bs === 'ok') {
@@ -516,7 +688,6 @@
             });
           } });
           kids.push(h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('fingerprint', 20)), h('span', { class: 't' }, 'Desbloquear com digital ou rosto'), bio.el)));
-          kids.push(h('p', { class: 'small muted' }, 'O PIN continua valendo. Qualquer digital ou rosto cadastrado no Android abre o app.'));
         } else if (bs === 'unenrolled') {
           kids.push(h('p', { class: 'small muted' }, 'Para usar digital ou rosto, cadastre uma nas configurações de segurança do Android.'));
         }
@@ -524,7 +695,6 @@
         kids.push(h('div', { class: 'group-title' }, 'Bloquear automaticamente'));
         var seg = UI.segmented({ label: 'Bloquear automaticamente', value: cfg.away || 0, options: [[0, 'Ao sair'], [60, '1 min'], [300, '5 min'], [900, '15 min']], onChange: function (v) { cfg.away = v; save(); } });
         kids.push(seg.el);
-        kids.push(h('p', { class: 'small muted' }, 'Vale para o tempo fora do app. Parado dentro do app, ele bloqueia depois de 5 minutos ou do tempo escolhido, o que for maior.'));
       }
 
       if (!(window.PSI_CONFIG && window.PSI_CONFIG.printsLiberados)) {
@@ -533,12 +703,7 @@
       kids.push(h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('shield-check', 20)),
         h('span', { class: 'grow' }, h('span', { class: 't' }, 'Bloquear capturas de tela'), h('span', { class: 's' }, 'Também esconde o conteúdo na lista de apps recentes')), cap.el)));
       }
-      if (has) {
-        kids.push(h('div', { class: 'group-title' }, 'Desligar'));
-        kids.push(h('div', { class: 'group' }, h('button', { type: 'button', class: 'item danger', onclick: function () {
-          askPin('Remover PIN', 'Digite o PIN atual para remover').then(function (ok) { if (!ok) return; drop(); say(true, 'PIN removido.'); reload(); });
-        } }, h('span', { class: 'ico-box' }, UI.svg('trash-2', 20)), h('span', { class: 'grow' }, h('span', { class: 't' }, 'Remover PIN'), h('span', { class: 's' }, 'O app deixa de pedir PIN neste celular')))));
-      }
+      /* o bloqueio é obrigatório desde 08/12: não há mais "Remover" */
       kids.forEach(function (k) { if (k) sh.body.appendChild(k); });
     }
     sh = UI.sheet({ title: 'Bloqueio do app', content: [], onClose: function () { refresh(); } });
@@ -570,12 +735,13 @@
     onPause: onPause,
     onResume: onResume,
     /* Voltar do Android: dentro das telas de "esqueci o PIN" volta para o teclado; no teclado, sai do app. */
-    back: function () { if (!locked) return false; if (view !== 'pad') { drawPad(); return true; } return false; },
+    back: function () { if (!locked) return false; if (!cfg) { if (view !== 'setup') drawSetup(); return true; } if (view !== 'pad') { drawPad(); return true; } return false; },
     /* A tela logada avisa o nome da pessoa (para "Ola, Nome" na tela de bloqueio). */
     touch: function (ctx) {
       var nm = UI.firstName(ctx && ctx.me && ctx.me.profile ? ctx.me.profile.full_name : '');
       who.nm = nm;
       if (cfg && nm && cfg.nm !== nm) { cfg.nm = nm; save(); }
+      if (!cfg && ctx && ctx.me) setup();
     }
   };
 

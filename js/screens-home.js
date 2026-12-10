@@ -301,6 +301,7 @@
   S.homePatient = function (ctx) {
     var p = ctx.me.profile;
     var holder = h('div', { class: 'home-patient-stack' }), D = null;
+    var joinTimer = null;
 
     function apptStrips() {
       var now = Date.now(), out = [], list = D.appts || [];
@@ -331,6 +332,14 @@
       D.psy.filter(function (x) { return x.verified === false; }).forEach(function (x) {
         out.unshift(S.pendingStrip('hourglass', 'Aguardando ' + x.full_name + ' conferir o seu cadastro. Depois disso você marca consultas por aqui.', '#/psicologo', 'Ver'));
       });
+      /* 08/12: humor antes da sessão e o botão de entrar 10 minutos antes */
+      var chk = S.canCheckin ? list.filter(function (a) { return S.canCheckin(a); })[0] : null;
+      if (chk) out.unshift(S.pendingStrip('smile', 'Como você está chegando para a consulta de ' + UI.dt.whenLabel(chk.starts_at) + '?', '#/consultas', 'Responder', function () { S.checkinSheet(chk, reload); }));
+      var live = S.canJoin ? list.filter(function (a) { return S.canJoin(a); })[0] : null;
+      if (live) out.unshift(h('section', { class: 'card join-now', 'aria-label': 'Consulta agora' },
+        h('div', { class: 'grow' }, h('b', null, 'Sua consulta com ' + UI.firstName(live.professional_name)), h('span', { class: 'muted' }, ' às ' + UI.dt.hmOf(live.starts_at))), S.joinButton(live)));
+      var soon = list.filter(function (a) { return a.status === 'scheduled' && a.mode === 'online' && a.meeting_url && Date.parse(a.starts_at) - 600000 > now && Date.parse(a.starts_at) - 600000 - now < 3 * 3600000; })[0];
+      if (soon) { clearTimeout(joinTimer); joinTimer = setTimeout(function () { if (document.body.contains(holder)) reload(); }, Date.parse(soon.starts_at) - 600000 - now + 1000); }
       var waiting = list.filter(function (a) { return a.status === 'requested'; });
       if (waiting.length) out.push(S.pendingStrip('hourglass', waiting.length === 1 ? 'Pedido de consulta aguardando resposta de ' + waiting[0].professional_name : waiting.length + ' pedidos de consulta aguardando resposta', '#/consultas', 'Ver'));
       return out;
@@ -402,8 +411,10 @@
     return null;
   }
   function row(label, value) { return value ? h('div', { class: 'item' }, h('span', { class: 't' }, label), h('span', { class: 'v' }, value)) : null; }
-  function linkRow(icon, title, href, sub) {
-    return h('a', { class: 'item', href: href }, h('span', { class: 'ico-box' }, UI.svg(icon, 20)), h('span', null, h('span', { class: 't' }, title), sub ? h('span', { class: 's' }, sub) : null), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
+  /* sem descrição embaixo (08/12); "alert" vira uma bolinha de pendência ao lado do nome */
+  function linkRow(icon, title, href, alert) {
+    return h('a', { class: 'item', href: href, 'aria-label': alert ? title + ', ' + alert : null }, h('span', { class: 'ico-box' }, UI.svg(icon, 20)),
+      h('span', { class: 'grow t' }, title), alert ? h('span', { class: 'pend-dot', title: alert, 'aria-hidden': 'true' }) : null, h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
   }
 
   /* Janela "Confirme que e voce". Quem entra com senha digita a senha (e o codigo do autenticador, se tiver). Quem entra so com Google
@@ -500,6 +511,22 @@
     return null;
   }
 
+
+  function editorSheet(ctx) {
+    var cur = ctx.mode || 'admin';
+    var s = UI.sheet({ title: 'Editar textos e menus', small: true, content: [
+      h('p', { class: 'muted' }, 'Escolha qual parte do Senso quer editar. As mudanças ficam numa lista neste aparelho; ninguém mais vê.'),
+      h('div', { class: 'group' }, [['patient', 'Paciente', 'user'], ['professional', 'Psicólogo(a)', 'stethoscope'], ['admin', 'Administrador', 'shield-check']].map(function (o) {
+        return h('button', { type: 'button', class: 'item', onclick: function () {
+          var go = function () { Editor.start(o[0]); s.close(); var to = o[0] === 'admin' ? '#/equipe' : '#/inicio'; if (location.hash === to) refresh(); else location.hash = to; };
+          if (o[0] === cur) return go();
+          API.admin.setMode(o[0]).then(go).catch(function (e) {
+            UI.toast(/professional_profile_required/.test(String((e && e.message) || '')) ? 'Esta conta não tem cadastro de psicólogo.' : 'Não deu para trocar agora.');
+          });
+        } }, h('span', { class: 'ico-box' }, UI.svg(o[2], 20)), h('span', { class: 'grow t' }, o[1]), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
+      }))
+    ] });
+  }
   S.account = function (ctx, section) {
     var me = ctx.me, p = me.profile, pro = me.professional, isPro = p.role === 'professional';
 
@@ -608,6 +635,16 @@
       check(accGrid, Accent.get());
       corCard = h('div', { class: 'pref-card' }, h('div', { class: 'pref-h' }, UI.svg('palette', 18), 'Cor do app'), accGrid);
     }
+    var leitura = null;
+    if (window.A11y) {
+      var fontT = UI.toggle({ value: A11y.bigFont(), label: 'Letras maiores', onChange: function (v) { A11y.setBigFont(v); } });
+      var rows = [h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('a-large-small', 20)), h('span', { class: 'grow t' }, 'Letras maiores'), fontT.el)];
+      if (A11y.canSpeak()) {
+        var readT = UI.toggle({ value: A11y.reader(), label: 'Ouvir a tela', onChange: function (v) { A11y.setReader(v); setTimeout(function () { window.dispatchEvent(new HashChangeEvent('hashchange')); if (v) UI.toast('Toque no alto-falante, no topo, para ouvir.', 'volume-2'); }, 250); } });
+        rows.push(h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('volume-2', 20)), h('span', { class: 'grow t' }, 'Ouvir a tela'), readT.el));
+      }
+      leitura = h('div', { class: 'group' }, rows);
+    }
     var joyGroup = null;
     if (isPro && !adminMode && window.Joystick && Joystick.available()) {
       var joyT = UI.toggle({ value: Joystick.enabled(), label: 'Bolinha de atalhos', onChange: function (v) { Joystick.setEnabled(v); UI.toast(v ? 'Bolinha ligada.' : 'Bolinha desligada.', 'circle-check'); } });
@@ -687,7 +724,7 @@
       dados: ['Meus dados', function () { return [dados]; }],
       atendimento: ['Atendimento', function () { return [h('div', { class: 'group' }, atalhos.filter(function (n) { return n.getAttribute('href') !== '#/suporte'; }))]; }],
       seguranca: ['Segurança', function () { return [seguranca]; }],
-      preferencias: ['Preferências', function () { return [aparencia, corCard].concat(joyGroup ? [h('div', { class: 'group-title' }, 'Atalhos'), joyGroup] : []).concat(device ? [h('div', { class: 'group-title' }, 'Neste celular'), device] : []); }],
+      preferencias: ['Preferências', function () { return [aparencia, corCard].concat(leitura ? [h('div', { class: 'group-title' }, 'Leitura'), leitura] : []).concat(joyGroup ? [h('div', { class: 'group-title' }, 'Atalhos'), joyGroup] : []).concat(device ? [h('div', { class: 'group-title' }, 'Neste celular'), device] : []); }],
       privacidade: ['Privacidade e dados', function () { return [privacidade, h('div', { class: 'group-title' }, 'Zona de risco'), apagar]; }],
       conquistas: ['Conquistas', function () { return [levelHolder, S.achievements(ctx)]; }],
       teste: ['Modo de teste', function () { return [modo]; }]
@@ -698,18 +735,36 @@
     }
     var rows = [linkRow('user', 'Meus dados', '#/conta/dados')];
     if (isPro && !adminMode) {
-      rows.push(linkRow('heart-pulse', 'Saúde', '#/saude', 'Sua nota e a carga de trabalho'));
-      rows.push(linkRow('message-circle', 'Atendimento', '#/conta/atendimento', 'WhatsApp, link e avaliações'));
+      rows.push(linkRow('heart-pulse', 'Saúde', '#/saude'));
+      rows.push(linkRow('message-circle', 'Atendimento', '#/conta/atendimento'));
       rows.push(linkRow('trophy', 'Conquistas', '#/conta/conquistas'));
     } else if (!isPro) {
       rows.push(atalhos[0]);
       rows.push(linkRow('trophy', 'Conquistas', '#/conta/conquistas'));
     }
-    rows.push(linkRow('shield-check', 'Segurança', '#/conta/seguranca', canMfa && !enrolled ? 'Ative a verificação em duas etapas' : null));
+    rows.push(linkRow('shield-check', 'Segurança', '#/conta/seguranca', canMfa && !enrolled ? 'verificação em duas etapas desligada' : null));
     rows.push(linkRow('palette', 'Preferências', '#/conta/preferencias'));
     rows.push(linkRow('lock', 'Privacidade e dados', '#/conta/privacidade'));
     rows.push(linkRow('life-buoy', 'Suporte', '#/suporte'));
-    if (ctx.admin) rows.push(linkRow('flask-conical', 'Modo de teste', '#/conta/teste', 'Só a sua conta vê'));
-    return S.shell(ctx, 'conta', [h('h1', { class: 'mb16' }, 'Conta'), head, h('div', { class: 'group' }, rows), h('div', { class: 'row-actions' }, sair)]);
+    if (ctx.admin) rows.push(linkRow('flask-conical', 'Modo de teste', '#/conta/teste'));
+    /* Editar textos e menus (10/12): só a conta dona da equipe. Escolhe a visão e liga o modo de edição (editor.js). */
+    var edSlot = h('div');
+    if (ctx.admin && window.Editor && API.admin && API.admin.team) API.admin.team().then(function (t) {
+      if (!t || t.me !== 'owner') return;
+      edSlot.appendChild(h('div', { class: 'group mt8' }, h('button', { type: 'button', class: 'item', onclick: function () { editorSheet(ctx); } },
+        h('span', { class: 'ico-box' }, UI.svg('pencil', 20)), h('span', { class: 'grow t' }, 'Editar textos e menus'), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)))));
+    }).catch(function () { /* sem equipe, sem botão */ });
+    var upd = null;
+    if (window.Update) {
+      upd = h('button', { type: 'button', class: 'linkbtn small muted upd-check', onclick: function () {
+        upd.disabled = true;
+        Update.check().then(function (r) {
+          upd.disabled = false;
+          if (r === false) UI.toast('Você já tem a versão mais nova.', 'circle-check');
+          else if (r === null) UI.toast('Sem conexão. Tente de novo mais tarde.', 'triangle-alert');
+        });
+      } }, 'Versão ' + Update.version() + ' · Procurar atualização');
+    }
+    return S.shell(ctx, 'conta', [h('h1', { class: 'mb16' }, 'Conta'), head, h('div', { class: 'group' }, rows), edSlot, h('div', { class: 'row-actions' }, sair), upd]);
   };
 })();

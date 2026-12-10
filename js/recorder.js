@@ -106,26 +106,10 @@
     return launch('note', function () { return API.recording.startNote(recordId || null); });
   }
 
-  /* Botao redondo do microfone, em toda tela do psicologo: abre a janela "Gravar anotacao" (com a escolha, opcional, do paciente). */
-  function noteSheet() {
+  /* Nova anotação (08/12): a folha com Gravar, Escrever e Foto fica em screens-transcricao.js (vale no site e no app). */
+  function noteSheet(presetRecord) {
     if (state.active) { UI.toast(errorText(err('native:busy'))); return; }
-    var holder = h('div', null, UI.loading());
-    var sh = UI.sheet({ title: 'Gravar anotação', content: holder });
-    API.pro.patients().catch(function () { return []; }).then(function (list) {
-      var who = UI.field({ label: 'Sobre qual paciente?', type: 'select', optional: true,
-        options: [['', 'Nenhum, é uma anotação solta']].concat((list || []).map(function (p) { return [p.record_id, p.full_name]; })) });
-      var go = UI.button('Começar a gravar', { icon: 'mic', onclick: function () {
-        UI.busy(go, true);
-        startNote(who.value() || null).then(function () {
-          sh.close('done');
-          UI.toast('Gravando anotação. Toque em Encerrar quando terminar.', 'mic');
-        }).catch(function (e) { UI.busy(go, false); Diag.error('gravar-anotacao', e); UI.toast(errorText(e)); });
-      } });
-      UI.clear(holder);
-      holder.appendChild(h('div', null,
-        who.el, h('div', { class: 'dialog-actions' }, go),
-        window.Screens && Screens.writeNoteSheet ? h('button', { type: 'button', class: 'linkbtn mt16', onclick: function () { var rid = who.value() || null; sh.close('go'); Screens.writeNoteSheet({ recordId: rid }); } }, UI.svg('square-pen', 16), ' Prefiro escrever') : null));
-    });
+    if (window.Screens && Screens.newNoteSheet) Screens.newNoteSheet({ recordId: presetRecord || null });
   }
 
   /* O botao redondo do microfone saiu em 26/11 (pedido do Luis): "Gravar anotacao" agora e um atalho da bolinha (joystick.js),
@@ -138,13 +122,7 @@
 
   /* Botao "Gravar anotacao" da ficha do paciente. who = nome do paciente, quando a anotacao e sobre alguem. */
   function noteButton(recordId, who, cls) {
-    return h('button', { type: 'button', class: cls || 'btn ghost auto sm', onclick: function (ev) {
-      var btn = ev.currentTarget; btn.disabled = true;
-      startNote(recordId).then(function () {
-        btn.disabled = false;
-        UI.toast(who ? 'Gravando anotação sobre ' + UI.firstName(who) + '. Toque em Encerrar quando terminar.' : 'Gravando anotação. Toque em Encerrar quando terminar.', 'mic');
-      }).catch(function (e) { btn.disabled = false; Diag.error('gravar-anotacao', e); UI.toast(errorText(e)); });
-    } }, UI.svg('mic', 18), 'Gravar anotação');
+    return h('button', { type: 'button', class: cls || 'btn ghost auto sm', onclick: function () { if (canNote()) noteSheet(recordId); else UI.toast('Já tem uma gravação em andamento.'); } }, UI.svg('square-pen', 18), 'Nova anotação');
   }
 
   /* Avisa o servidor do fim de uma gravacao (id do servidor e segundos). Se o servidor nem conhece mais, desiste dela. */
@@ -347,7 +325,8 @@
   window.Recorder = {
     supported: function () { return true; },
     state: function () { return { active: state.active, id: state.id, appt: state.appt, seconds: state.seconds }; },
-    start: start, startNote: startNote, noteButton: noteButton, noteSheet: function () { if (canNote()) noteSheet(); else UI.toast('Já tem uma gravação em andamento.'); }, place: place, stop: stop, sync: sync, local: local, sendNow: sendNow, refresh: refresh, attach: attach, reset: reset, errorText: errorText, askFirst: askFirst, clock: clock,
+    canRecord: function () { return !!uid && !state.active; },
+    start: start, startNote: startNote, noteButton: noteButton, noteSheet: function (rid) { if (canNote()) noteSheet(rid || null); else UI.toast('Já tem uma gravação em andamento.'); }, place: place, stop: stop, sync: sync, local: local, sendNow: sendNow, refresh: refresh, attach: attach, reset: reset, errorText: errorText, askFirst: askFirst, clock: clock,
     /* a consulta esta no periodo em que o servidor deixa gravar (2 h antes ate 3 h depois do fim)? So para decidir se mostra o botao. */
     inWindow: function (a) {
       var st = Date.parse(a.starts_at), en = st + (Number(a.duration_minutes) || 50) * 60000, now = Date.now();

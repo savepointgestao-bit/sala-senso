@@ -129,6 +129,8 @@
     },
     signOut: function () { session = null; roleHint = null; emit('SIGNED_OUT'); return tick(true); },
     signOutOthers: function () { return tick(true); },
+    lockMailSend: function () { if (!session) return Promise.reject(new Error('not_allowed')); return tick(session.email); },
+    lockMailVerify: function (code) { return String(code).replace(/\D/g, '') === '123456' ? tick(true) : new Promise(function (res, rej) { setTimeout(function () { rej(new Error('otp_expired')); }, 60); }); },
     keepsSession: function () { return keepFlag; },
     authFresh: function (minutes) { return tick(!!session && Date.now() - lastAuth < (minutes || 10) * 60000 - 20000); },
     reauth: function (password, code) {

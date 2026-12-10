@@ -56,7 +56,7 @@
     (o.recordId ? Promise.resolve(null) : API.pro.patients().catch(function () { return []; })).then(function (list) {
       var who = list ? UI.field({ label: 'Sobre qual paciente?', type: 'select', optional: true,
         options: [['', 'Nenhum, é uma anotação solta']].concat(list.map(function (p) { return [p.record_id, p.full_name]; })) }) : null;
-      var text = UI.field({ label: 'Anotação', type: 'textarea', rows: 7, maxlength: 20000 });
+      var text = UI.field({ label: 'Anotação', type: 'textarea', rows: 9, maxlength: 20000, value: o.text || '' });
       var general = h('div', { 'aria-live': 'polite' });
       var save = UI.button('Salvar anotação', { type: 'submit' });
       var form = h('form', { novalidate: true, onsubmit: function (ev) {
@@ -66,12 +66,81 @@
         API.transcripts.writeNote(o.recordId || (who && who.value()) || null, text.value()).then(function (id) {
           sh.close('done'); UI.toast('Anotação salva.', 'circle-check'); if (o.onSaved) o.onSaved(id); else location.hash = '#/transcricao?id=' + id;
         }).catch(function (e) { UI.busy(save, false); Diag.error('nota-escrita', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora.'))); });
-      } }, who ? who.el : null, text.el, general, save);
+      } }, o.fromPhoto ? UI.notice('info', 'Texto lido da foto. Confira e corrija antes de salvar.') : null, who ? who.el : null, text.el, general, save);
       UI.clear(holder); holder.appendChild(form);
       try { text.input.focus(); } catch (e) { /* ignore */ }
     });
     return sh;
   };
+
+  /* Nova anotação (08/12): três jeitos lado a lado, como nos apps de notas: gravar, escrever ou fotografar o papel. */
+  function readPhotoFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type || 'image/')) { reject(new Error('photo_invalid')); return; }
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var MAX = 1600, w = img.naturalWidth, hh = img.naturalHeight, k = Math.min(1, MAX / Math.max(w, hh));
+        if (!w || !hh) { URL.revokeObjectURL(url); reject(new Error('photo_invalid')); return; }
+        var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(hh * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('photo_invalid')); };
+      img.src = url;
+    });
+  }
+  function photoError(e) {
+    var m = String((e && e.message) || '');
+    if (/photo_invalid/.test(m)) return 'Não deu para abrir essa imagem. Tente outra.';
+    if (/no_text/.test(m)) return 'Não achei texto nessa foto. Tente com mais luz e o papel inteiro na imagem.';
+    if (/not_configured/.test(m)) return 'A leitura de fotos ainda não foi ligada no servidor.';
+    if (/rate_limited/.test(m)) return 'Muitas fotos em pouco tempo. Tente de novo daqui a pouco.';
+    if (/image_too_big/.test(m)) return 'A foto ficou grande demais. Tente outra.';
+    return UI.errorText(e, 'Não deu para ler a foto agora.');
+  }
+  S.newNoteSheet = function (o) {
+    o = o || {}; var presetRecord = o.recordId || null;
+    var R = window.Recorder && Recorder.canRecord && Recorder.canRecord() ? Recorder : null;
+    var holder = h('div', null, UI.loading());
+    var sh = UI.sheet({ title: 'Nova anotação', content: holder });
+    (presetRecord ? Promise.resolve(null) : API.pro.patients().catch(function () { return []; })).then(function (list) {
+      var who = list ? UI.field({ label: 'Paciente', type: 'select', optional: true,
+        options: [['', 'Nenhum, anotação solta']].concat(list.map(function (p) { return [p.record_id, p.full_name]; })) }) : null;
+      function rid() { return presetRecord || (who && who.value()) || null; }
+      var status = h('div', { 'aria-live': 'polite' });
+      function card(icon, title, fn) {
+        return h('button', { type: 'button', class: 'note-opt', onclick: function (ev) { fn(ev.currentTarget); } }, h('span', { class: 'note-ico' }, UI.svg(icon, 26)), h('span', null, title));
+      }
+      var rec = R ? card('mic', 'Gravar', function (b) {
+        b.disabled = true;
+        R.startNote(rid()).then(function () { sh.close('done'); UI.toast('Gravando anotação. Toque em Encerrar quando terminar.', 'mic'); })
+          .catch(function (e) { b.disabled = false; Diag.error('gravar-anotacao', e); UI.toast(R.errorText(e)); });
+      }) : null;
+      var write = card('square-pen', 'Escrever', function () { var r = rid(); sh.close('go'); S.writeNoteSheet({ recordId: r }); });
+      var photo = card('camera', 'Foto', function (b) {
+        var input = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
+        document.body.appendChild(input);
+        function done() { if (input.parentNode) input.parentNode.removeChild(input); }
+        input.addEventListener('change', function () {
+          var f = input.files && input.files[0]; done();
+          if (!f) return;
+          b.disabled = true; UI.clear(status); status.appendChild(h('div', { class: 'note-reading' }, UI.loading(), h('span', null, 'Lendo a anotação...')));
+          readPhotoFile(f).then(function (b64) { return API.transcripts.readPhoto(b64, 'image/jpeg'); }).then(function (text) {
+            var r = rid(); sh.close('go');
+            S.writeNoteSheet({ recordId: r, text: text, fromPhoto: true });
+          }).catch(function (e) { b.disabled = false; UI.clear(status); Diag.error('foto-anotacao', e); status.appendChild(UI.notice('bad', photoError(e))); });
+        });
+        if (window.AppLock && AppLock.hold) AppLock.hold();
+        input.click();
+        setTimeout(done, 120000);
+      });
+      UI.clear(holder);
+      holder.appendChild(h('div', null, who ? who.el : null, h('div', { class: 'note-opts' + (rec ? '' : ' two') }, rec, write, photo), status));
+    });
+    return sh;
+  };
+
 
   S.transcripts = function (ctx, q) {
     var recordId = (q && q.paciente) || null;
@@ -81,7 +150,7 @@
     var timer = null;
     var node = S.shell(ctx, 'pacientes', [
       UI.backLink(recordId ? '#/pacientes/' + recordId : '#/inicio', recordId ? 'Ficha do paciente' : 'Início'),
-      UI.pageHead('Transcrições', 'O áudio é apagado depois que vira texto.', verified ? h('button', { type: 'button', class: 'btn auto sm', onclick: function () { S.writeNoteSheet({ recordId: recordId }); } }, UI.svg('square-pen', 18), 'Escrever anotação') : null),
+      UI.pageHead('Transcrições', 'O áudio é apagado depois que vira texto.', verified ? h('button', { type: 'button', class: 'btn auto sm', onclick: function () { if (window.Recorder) Recorder.noteSheet(recordId); else S.newNoteSheet({ recordId: recordId }); } }, UI.svg('square-pen', 18), 'Nova anotação') : null),
       autoBar, holder]);
 
     /* Resumo automático (chave em Conta): só psicóloga verificada vê. Mostra o estado e abre a mesma folha de Conta. */

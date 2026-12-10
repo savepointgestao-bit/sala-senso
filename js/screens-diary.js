@@ -7,7 +7,7 @@
   function go(hash) { location.hash = hash; }
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
 
-  var MOOD = ['Muito mal', 'Mal', 'Mais ou menos', 'Bem', 'Muito bem'];
+  var MOOD = ['Muito mal', 'Mal', 'Mais ou menos', 'Bem', 'Muito bem'], MOODW = MOOD;
   var FACE = ['frown', 'annoyed', 'meh', 'smile', 'laugh'];
   var ENERGY = ['Muito baixa', 'Baixa', 'Média', 'Alta', 'Muito alta'];
   var ANXIETY = ['Nenhuma', 'Pouca', 'Média', 'Alta', 'Muito alta'];
@@ -97,7 +97,7 @@
      o = { value, label, clearable, onChange }. Sem valor até a pessoa mexer (a barra fica apagada). */
   S.moodSlider = function (o) {
     o = o || {};
-    var value = o.value == null ? null : o.value;
+    var value = o.value == null ? null : o.value, MOOD = o.words || MOODW;   /* words: outros rótulos (avaliação, 08/12) */
     var face = h('span', { class: 'mood-face', 'aria-hidden': 'true' });
     var word = h('div', { class: 'mood-word', 'aria-live': 'polite' });
     var input = h('input', { type: 'range', class: 'range mood', min: '1', max: '5', step: '1', value: String(value || 3), 'aria-label': o.label || 'Como você está?' });

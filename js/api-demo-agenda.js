@@ -69,6 +69,7 @@
       mode: a.mode, meeting_url: a.meetingUrl || null, status: a.status, proposed_starts_at: iso(a.proposedStartsAt), patient_note: a.patientNote || null,
       decline_reason: a.declineReason || null, price_cents: a.priceCents == null ? null : a.priceCents, payment_status: a.paymentStatus, requested_by_patient: !!a.requestedByPatient,
       created_at: iso(a.createdAt), series_id: a.seriesId || null, charge: a.charge !== false, patient_confirmed_at: confirmedOf(a),
+      checkin_mood: a.checkinMood || null, checkin_note: a.checkinNote || null, checkin_at: iso(a.checkinAt), payment_claimed_at: iso(a.paymentClaimedAt), has_proof: !!a.proof,
       series_after: a.seriesId ? S.appts.filter(function (x) { return x.seriesId === a.seriesId && x.proId === a.proId && x.id !== a.id && x.startsAt > a.startsAt && x.status === 'scheduled'; }).length : 0,
       replaces_id: swapFields(a).replaces_id, replaces_starts_at: swapFields(a).replaces_starts_at };
   }
@@ -542,6 +543,51 @@
       return iso(a.confirmedAt);
     });
   };
+  /* check-in de humor e "Já paguei" (08/12) */
+  function myOwnAppt(u, id) {
+    var okRecs = S.records.filter(function (r) { return r.userId === u.id && r.verifiedAt; }).map(function (r) { return r.id; });
+    var a = mineOfPatient(u).filter(function (x) { return x.id === id && okRecs.indexOf(x.recordId) >= 0; })[0];
+    if (!a) throw pgErr('appointment_not_found');
+    return a;
+  }
+  booking.checkin = function (id, mood, note) {
+    var u = patient();
+    return tick(null).then(function () {
+      if ([1, 2, 3, 4, 5].indexOf(mood) < 0) throw pgErr('invalid_data');
+      var a = myOwnAppt(u, id), now = Date.now();
+      if (a.status !== 'scheduled' || now < a.startsAt - 24 * 60 * MIN || now > endOf(a)) throw pgErr('too_early');
+      a.checkinMood = mood; a.checkinNote = String(note || '').trim().slice(0, 300) || null; a.checkinAt = now;
+      return true;
+    });
+  };
+  booking.claimPayment = function (id, data, mime) {
+    var u = patient();
+    return tick(null).then(function () {
+      var a = myOwnAppt(u, id);
+      if (a.priceCents == null || a.paymentStatus === 'paid' || (a.status !== 'scheduled' && a.status !== 'done')) throw pgErr('invalid_data');
+      if (data) { if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0) throw pgErr('invalid_data'); a.proof = { mime: mime, data: data, created_at: iso(Date.now()) }; }
+      a.paymentClaimedAt = Date.now();
+      H.notify(a.proId, 'payment_claimed', 'Pagamento avisado', H.nameOf(u) + ' avisou que pagou a consulta de ' + whenText(a.startsAt) + '.', '#/financeiro?aba=receber');
+      return true;
+    });
+  };
+  var agenda = api.agenda;
+  agenda.proof = function (id) {
+    var u = H.needVerified();
+    return tick(null).then(function () { var a = mineAppt(u.id, id); return a && a.proof ? a.proof : null; });
+  };
+  agenda.pixGet = function () { var u = H.needPro(); return tick((S.pix && S.pix[u.id]) || null); };
+  agenda.pixSet = function (key, name, city) {
+    var u = H.needVerified();
+    return tick(null).then(function () {
+      S.pix = S.pix || {};
+      key = String(key || '').trim();
+      if (!key) { delete S.pix[u.id]; return true; }
+      if (key.length > 77 || !String(name || '').trim() || !String(city || '').trim()) throw pgErr('invalid_data');
+      S.pix[u.id] = { key: key, name: String(name).trim().slice(0, 25), city: String(city).trim().slice(0, 15) };
+      return true;
+    });
+  };
   booking.mine = function () {
     var u = patient();
     return tick(null).then(function () {
@@ -552,13 +598,22 @@
           meeting_url: sched ? a.meetingUrl : null, office_note: sched ? g.office_note : null, status: a.status, proposed_starts_at: iso(a.proposedStartsAt),
           decline_reason: a.declineReason || null, price_cents: a.priceCents == null ? null : a.priceCents, payment_status: a.paymentStatus, patient_note: a.patientNote || null,
           patient_confirmed_at: confirmedOf(a), replaces_id: swapFields(a).replaces_id, replaces_starts_at: swapFields(a).replaces_starts_at,
+          checkin_mood: a.checkinMood || null, checkin_at: iso(a.checkinAt), payment_claimed_at: iso(a.paymentClaimedAt),
+          pix: a.priceCents != null && a.paymentStatus !== 'paid' && (a.status === 'scheduled' || a.status === 'done') && S.pix && S.pix[a.proId] ? S.pix[a.proId] : null,
           past: endOf(a) < Date.now(), can_review: reviewable(a) };
       });
     });
   };
-  booking.review = function (id, stars, liked, suggestion) {
+  booking.review = function (id, stars, liked, suggestion, aspects) {
     var u = patient();
     return tick(null).then(function () {
+      var asp = null;
+      if (aspects) {
+        asp = {}; var keys = Object.keys(aspects);
+        keys.forEach(function (k) { if (['atendimento', 'pontualidade', 'ambiente', 'som', 'imagem', 'conexao'].indexOf(k) < 0 || [1, 2, 3, 4, 5].indexOf(aspects[k]) < 0) throw pgErr('invalid_data'); asp[k] = aspects[k]; });
+        if (!keys.length) asp = null;
+        if (stars == null && asp) stars = Math.round(keys.reduce(function (n, k) { return n + asp[k]; }, 0) / keys.length);
+      }
       if (!(stars >= 1 && stars <= 5) || stars % 1 !== 0) throw pgErr('invalid_stars');
       var a = mineOfPatient(u).filter(function (x) { return x.id === id; })[0];
       if (!a) throw pgErr('appointment_not_found');
@@ -567,7 +622,7 @@
       S.receipts[a.id] = u.id;
       /* a avaliacao nao guarda quem avaliou nem qual consulta: so o psicologo, a nota, os textos e o mes */
       S.reviews.push({ proId: a.proId, stars: stars, liked: String(liked || '').trim().slice(0, 1000) || null, suggestion: String(suggestion || '').trim().slice(0, 1000) || null,
-        month: dayOf(Date.now()).slice(0, 7) + '-01' });
+        month: dayOf(Date.now()).slice(0, 7) + '-01', aspects: asp });
       return true;
     });
   };
@@ -600,7 +655,8 @@
     add('Marina', nextWorkday(today(), 2), '14:00', 'scheduled');
     add('João', nextWorkday(today(), 3), '09:00', 'requested', { requestedByPatient: true, patientNote: 'Prefiro de manhã, se der.' });
     [[5, 'Muito acolhedor e claro.', 'Poderia mandar um resumo no fim.'], [5, 'Me senti ouvida.', null], [4, null, 'Mais horários à noite.'], [5, 'Ajudou muito.', null]].forEach(function (x, i) {
-      S.reviews.push({ proId: u.id, stars: x[0], liked: x[1], suggestion: x[2], month: i < 2 ? addDays(today(), -35).slice(0, 7) + '-01' : today().slice(0, 7) + '-01' });
+      S.reviews.push({ proId: u.id, stars: x[0], liked: x[1], suggestion: x[2], month: i < 2 ? addDays(today(), -35).slice(0, 7) + '-01' : today().slice(0, 7) + '-01',
+        aspects: { atendimento: x[0], pontualidade: [5, 4, 5, 4][i], ambiente: [4, 5, 4, 5][i] } });
     });
   };
 
@@ -814,6 +870,7 @@
       return out;
     },
     /* nota escrita a mao (30/11): entra como anotacao ja transcrita */
+    readPhoto: function () { H.needVerified(); return 'Paciente chegou mais tranquila.\nRelatou melhora no sono.\n- Retomar o tema do trabalho na próxima sessão.'; },
     writeNote: function (recordId, text) {
       var u = H.needVerified(), t = String(text || '').trim();
       if (!t) throw pgErr('note_empty');

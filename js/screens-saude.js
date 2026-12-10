@@ -29,6 +29,28 @@
     return it.link && it.level !== 'ok' ? h('a', { class: 'item', href: it.link }, inner) : h('div', { class: 'item' }, inner);
   }
 
+  /* Avaliações dos pacientes (08/12): nota privada do profissional, média de cada aspecto. Anônimo, a partir de 3 avaliações. */
+  var ASPECT_NAME = { atendimento: 'Atendimento', pontualidade: 'Pontualidade', ambiente: 'Ambiente', som: 'Som', imagem: 'Imagem', conexao: 'Conexão' };
+  S.aspectBars = function (aspects) {
+    var keys = Object.keys(ASPECT_NAME).filter(function (k) { return aspects && aspects[k]; });
+    if (!keys.length) return null;
+    return Charts.bars(keys.map(function (k) { return { label: ASPECT_NAME[k], value: aspects[k].avg, sub: '(' + aspects[k].n + ')' }; }), { mood: true, label: 'Média de cada aspecto, de 1 a 5' });
+  };
+  function reviewsBox() {
+    var box = h('div');
+    if (!API.pro.reviews) return box;
+    API.pro.reviews().then(function (r) {
+      var head = h('div', { class: 'group-title' }, 'Avaliações dos pacientes');
+      if (r.hidden) { box.appendChild(head); box.appendChild(h('a', { class: 'item', href: '#/avaliacoes' }, h('span', { class: 'ico-box' }, UI.svg('star', 20)), h('span', { class: 'grow t' }, r.count + ' de ' + r.needed + ' avaliações'), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)))); return; }
+      var bars = S.aspectBars(r.aspects);
+      box.appendChild(head);
+      box.appendChild(h('a', { class: 'card review-sum', href: '#/avaliacoes' },
+        h('div', { class: 'row-gap' }, h('b', { class: 'big' }, Charts.fmt1(r.avg) + ' / 5'), h('span', { class: 'muted' }, r.count + (r.count === 1 ? ' avaliação' : ' avaliações'))),
+        bars));
+    }).catch(function () { /* sem avaliações, sem caixa */ });
+    return box;
+  }
+
   S.health = function (ctx) {
     var holder = h('div', { 'aria-live': 'polite' }, UI.loading());
     var verified = ctx.me.professional && ctx.me.professional.verification === 'verified';
@@ -51,6 +73,7 @@
           holder.appendChild(h('div', { class: 'group-title' }, p.title + (p.score == null ? '' : ': ' + p.score + '%')));
           holder.appendChild(h('div', { class: 'group' }, p.items.map(itemRow)));
         });
+        holder.appendChild(reviewsBox());
         holder.appendChild(h('p', { class: 'small muted' }, 'A nota junta o consultório (60%) e você (40%). ' +
           (rep.limits.daily || rep.limits.weekly ? 'Limite de atendimentos: ' + [rep.limits.daily ? rep.limits.daily + ' por dia' : null, rep.limits.weekly ? rep.limits.weekly + ' por semana' : null].filter(Boolean).join(' e ') + '.'
             : 'O limite de atendimentos ainda não foi definido.')));

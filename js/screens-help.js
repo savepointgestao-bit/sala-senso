@@ -10,7 +10,9 @@
   function go(hash) { if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; }
 
   /* Faixa de emergência: sempre no topo, com ligação direta no celular. */
+  var psyHolder = null;
   function emergencyStrip() {
+    psyHolder = h('div', { class: 'sos-psy' });
     function call(num, name, sub, cls) {
       return h('a', { class: 'sos-call ' + (cls || ''), href: 'tel:' + num, 'aria-label': 'Ligar para ' + name + ', ' + num + '. ' + sub },
         h('span', { class: 'sos-num' }, UI.svg('phone-call', 20), num), h('span', { class: 'sos-name' }, name), h('span', { class: 'sos-sub' }, sub));
@@ -22,6 +24,7 @@
         call('188', 'CVV', '24 horas, apoio emocional', 'main'),
         call('192', 'SAMU', 'Emergência de saúde'),
         call('190', 'Polícia', 'Risco imediato')),
+      psyHolder,
       h('p', { class: 'small mb0 sos-note' }, 'Se for mais fácil, vá a uma UPA ou pronto-socorro e diga que está mal emocionalmente. Peça para alguém ficar com você.'));
   }
 
@@ -209,6 +212,8 @@
       D.psy = psy;
       var first = psy.filter(function (x) { return x.whatsapp; })[0];
       D.waLink = first ? UI.waLink(first.whatsapp, 'Olá, ' + UI.firstName(first.full_name) + '. Aqui é ' + UI.firstName(ctx.me.profile.full_name) + '.') : null;
+      if (first && psyHolder) psyHolder.appendChild(h('a', { class: 'sos-call psy', href: UI.waLink(first.whatsapp, 'Olá, ' + UI.firstName(first.full_name) + '. Aqui é ' + UI.firstName(ctx.me.profile.full_name) + '. Estou precisando conversar.'), target: '_blank', rel: 'noopener' },
+        h('span', { class: 'sos-num' }, UI.svg('message-circle', 20), 'WhatsApp'), h('span', { class: 'sos-name' }, UI.firstName(first.full_name)), h('span', { class: 'sos-sub' }, 'Seu psicólogo(a)')));
       if (cur) show(cur, true);
     });
     return node;

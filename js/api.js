@@ -113,6 +113,19 @@
     },
     signOut: function () { var s = ses(); try { if (s) { s.removeItem(ROLE); s.removeItem(RET); } } catch (e) { /* ignore */ } return sb.auth.signOut().then(function () { return true; }); },
     signOutOthers: function () { return sb.auth.signOut({ scope: 'others' }).then(ok).then(function () { return true; }); },
+    /* Recuperar o bloqueio do app pelo e-mail (08/12): manda um codigo de 6 digitos ao e-mail da conta e confere. Nao cria conta nova. */
+    lockMailSend: function () {
+      return sb.auth.getUser().then(ok).then(function (d) {
+        var email = d && d.user && d.user.email;
+        if (!email) throw new Error('not_allowed');
+        return sb.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false } }).then(ok).then(function () { return email; });
+      });
+    },
+    lockMailVerify: function (code) {
+      return sb.auth.getUser().then(ok).then(function (d) {
+        return sb.auth.verifyOtp({ email: d.user.email, token: String(code || '').replace(/\D/g, ''), type: 'email' }).then(ok).then(function () { return true; });
+      });
+    },
     keepsSession: function () { return keep(); },
     /* Confirmou a identidade ha pouco? Le a data do ultimo login (senha ou codigo) que o Supabase grava no token (amr).
        O banco confere de novo; aqui serve so para nao pedir a senha sem necessidade. */
@@ -398,6 +411,7 @@
         deletePayment: function (id) { return sb.rpc('pro_payment_delete', { p_id: id }).then(ok).then(function () { return true; }); },
         /* quem deve: [{ record_id, name, phone, count, cents, since, dates[] }] */
         pending: function () { return sb.rpc('pro_pending_list').then(ok); },
+        claims: function () { return sb.rpc('pro_payment_claims').then(ok); },
         /* contas e extrato de um paciente: { account, pending_dates, payments, sessions } */
         patient: function (recordId) { return sb.rpc('pro_patient_finance', { p_record: recordId }).then(ok); },
         receipts: function (year) { return sb.rpc('pro_receipts_list', { p_year: year || null }).then(ok); },
@@ -438,6 +452,9 @@
       blockAdd: function (startIso, endIso, reason) { return sb.rpc('agenda_block_add', { p_start: startIso, p_end: endIso, p_reason: reason || null }).then(ok); },
       blockRemove: function (id) { return sb.rpc('agenda_block_remove', { p_id: id }).then(ok).then(function () { return true; }); },
       view: function (fromYmd, toYmd) { return sb.rpc('pro_agenda', { p_from: fromYmd, p_to: toYmd }).then(ok); },
+      proof: function (id) { return sb.rpc('pro_payment_proof', { p_appointment: id }).then(ok); },
+      pixGet: function () { return sb.rpc('pro_pix_get').then(ok); },
+      pixSet: function (key, name, city) { return sb.rpc('pro_pix_set', { p_key: key || '', p_name: name || null, p_city: city || null }).then(ok).then(function () { return true; }); },
       /* d = { recordId, startsAt, duration, mode, priceCents, meetingUrl } */
       create: function (d) {
         return sb.rpc('pro_create_appointment', { p_record: d.recordId, p_starts_at: d.startsAt, p_duration: d.duration || null, p_mode: d.mode || 'in_person',
@@ -486,8 +503,12 @@
       mine: function () { return sb.rpc('my_appointments').then(ok); },
       /* "Vou comparecer": um toque, sem texto. Devolve a hora da confirmacao. */
       confirmAttendance: function (id) { return sb.rpc('confirm_my_attendance', { p_appointment: id }).then(ok); },
-      review: function (id, stars, liked, suggestion) {
-        return sb.rpc('submit_review', { p_appointment: id, p_stars: stars, p_liked: liked || null, p_suggestion: suggestion || null }).then(ok).then(function () { return true; });
+      /* 08/12: humor antes da sessão e "Já paguei" (comprovante opcional, base64 sem o prefixo data:) */
+      checkin: function (id, mood, note) { return sb.rpc('patient_checkin', { p_appointment: id, p_mood: mood, p_note: note || null }).then(ok).then(function () { return true; }); },
+      claimPayment: function (id, data, mime) { return sb.rpc('patient_payment_claim', { p_appointment: id, p_data: data || null, p_mime: data ? mime : null }).then(ok).then(function () { return true; }); },
+      /* aspects (08/12) = { atendimento: 1..5, pontualidade, ambiente, som, imagem, conexao }; stars pode vir nulo (vira a média) */
+      review: function (id, stars, liked, suggestion, aspects) {
+        return sb.rpc('submit_review', { p_appointment: id, p_stars: stars || null, p_liked: liked || null, p_suggestion: suggestion || null, p_aspects: aspects || null }).then(ok).then(function () { return true; });
       }
     },
 
@@ -544,6 +565,8 @@
         remove: function (id) { return sb.rpc('transcript_delete', { p_recording: id }).then(ok).then(function () { return true; }); },
         /* nota escrita a mao e correcao do texto (30/11) */
         writeNote: function (recordId, text) { return sb.rpc('note_write', { p_record: recordId || null, p_text: text }).then(ok); },
+        /* foto de anotacao escrita a mao (08/12): devolve o texto lido, para revisar antes de salvar. A foto nao fica guardada. */
+        readPhoto: function (b64, type) { return edge('note-ocr', { image: b64, type: type || 'image/jpeg' }).then(function (r) { return r.text; }); },
         editLine: function (id, index, text) { return sb.rpc('transcript_edit_line', { p_recording: id, p_index: index, p_text: text || '' }).then(ok).then(function () { return true; }); }
       };
     })(),

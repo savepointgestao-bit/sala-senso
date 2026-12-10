@@ -30,6 +30,37 @@
   };
   applyAccent(window.Accent.get());
 
+  /* acessibilidade (08/12), opcional e desligada por padrao: fonte maior e "Ouvir a tela" (voz do aparelho, so onde existe). */
+  var FK = 'senso-fonte', VK = 'senso-voz';
+  function rd(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }
+  function wr(k, v) { try { if (v) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  function applyFont(v) { if (v) document.documentElement.setAttribute('data-font', 'lg'); else document.documentElement.removeAttribute('data-font'); }
+  var synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
+  window.A11y = {
+    bigFont: function () { return rd(FK); },
+    setBigFont: function (v) { wr(FK, v); applyFont(v); },
+    canSpeak: function () { return !!synth; },
+    reader: function () { return !!synth && rd(VK); },
+    setReader: function (v) { wr(VK, v); if (!v) this.stop(); },
+    speaking: function () { return !!synth && (synth.speaking || synth.pending); },
+    stop: function () { if (synth) synth.cancel(); },
+    speak: function (text, onEnd) {
+      if (!synth) return false;
+      synth.cancel();
+      var parts = String(text || '').replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]*/g) || [];
+      if (!parts.length) return false;
+      var voice = (synth.getVoices() || []).filter(function (v) { return /^pt(-|_)BR/i.test(v.lang); })[0];
+      parts.forEach(function (t, i) {
+        var u = new SpeechSynthesisUtterance(t.trim());
+        u.lang = 'pt-BR'; u.rate = 1; if (voice) u.voice = voice;
+        if (i === parts.length - 1 && onEnd) { u.onend = onEnd; u.onerror = onEnd; }
+        synth.speak(u);
+      });
+      return true;
+    }
+  };
+  applyFont(rd(FK));
+
   /* ---------------------------------------------------------------- rotas */
   function parse() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
@@ -283,6 +314,7 @@
   /* Junta varios pedidos de atualizacao do mesmo instante em um so. */
   function render() { if (queued) return; queued = true; setTimeout(run, 0); }
 
+  window.addEventListener('hashchange', function () { window.A11y.stop(); });
   window.addEventListener('hashchange', render);
 
   API.onAuth(function (ev) {

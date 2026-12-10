@@ -385,7 +385,7 @@
     var thisMonth = UI.today().slice(0, 7);
     var month = /^\d{4}-(0[1-9]|1[0-2])$/.test((q && q.m) || '') ? q.m : thisMonth;
     if (month > thisMonth) month = thisMonth;
-    var TABS = ['recebido', 'receber', 'recibos', 'despesas'];
+    var TABS = ['recebido', 'receber', 'historico', 'recibos', 'despesas'];
     var tab = TABS.indexOf(q && q.aba) >= 0 ? q.aba : 'recebido';
     var SM = null, holder = h('div', null, UI.loading());
     var rep = h('a', { class: 'btn ghost auto sm', href: '#/relatorios' }, UI.svg('chart-column', 18), 'Relatórios');
@@ -418,10 +418,41 @@
       return box;
     }
 
+    /* Pagamentos que os pacientes avisaram pelo Pix (08/12): ver o comprovante e confirmar com um toque. */
+    function claimsBox() {
+      var box = h('div');
+      if (!fin().claims) return box;
+      fin().claims().then(function (list) {
+        if (!list.length) return;
+        box.appendChild(h('div', { class: 'group-title' }, 'Pagamentos avisados'));
+        box.appendChild(h('div', { class: 'group' }, list.map(function (c) {
+          var ok = h('button', { type: 'button', class: 'btn auto sm', onclick: function (ev) {
+            UI.busy(ev.currentTarget, true);
+            API.agenda.markPaid(c.id, true, 'pix').then(function () { UI.toast('Pagamento confirmado.', 'circle-check'); load(); })
+              .catch(function (e) { UI.busy(ev.currentTarget, false); Diag.error('confirmar-pix', e); UI.toast(UI.errorText(e)); });
+          } }, 'Confirmar');
+          var see = c.has_proof ? h('button', { type: 'button', class: 'btn ghost auto sm', onclick: function () { proofSheet(c); } }, UI.svg('paperclip', 16), 'Comprovante') : null;
+          return h('div', { class: 'item claim-row' }, h('span', { class: 'ico-box' }, UI.svg('banknote', 20)),
+            h('span', { class: 'grow' }, h('span', { class: 't' }, c.name + ' · ' + money(c.price_cents)), h('span', { class: 's' }, 'Consulta de ' + UI.dt.whenLabel(c.starts_at))), see, ok);
+        })));
+      }).catch(function () { /* sem a caixa */ });
+      return box;
+    }
+    function proofSheet(c) {
+      var holder = h('div', null, UI.loading());
+      UI.sheet({ title: 'Comprovante de ' + UI.firstName(c.name), content: holder });
+      API.agenda.proof(c.id).then(function (p) {
+        clear(holder);
+        if (!p) { holder.appendChild(h('p', { class: 'muted' }, 'Sem comprovante.')); return; }
+        holder.appendChild(h('img', { class: 'proof-img', src: 'data:' + p.mime + ';base64,' + p.data, alt: 'Comprovante do Pix' }));
+      }).catch(function (e) { clear(holder); holder.appendChild(UI.notice('bad', UI.errorText(e))); });
+    }
+
     function pendingPanel() {
-      var box = h('div', null, UI.loading());
+      var box = h('div', null, UI.loading()), claims = claimsBox();
       fin().pending().then(function (list) {
         clear(box);
+        box.appendChild(claims);
         if (!list.length) { box.appendChild(UI.empty('circle-check', 'Tudo em dia', 'Nenhuma sessão realizada está sem pagamento.')); return; }
         var total = list.reduce(function (n, x) { return n + x.cents; }, 0), count = list.reduce(function (n, x) { return n + x.count; }, 0);
         box.appendChild(UI.notice('warn', h('span', null, h('b', null, money(total)), ' a receber: ' + count + (count === 1 ? ' sessão' : ' sessões') + ' de ' + list.length + (list.length === 1 ? ' paciente.' : ' pacientes.'))));
@@ -478,6 +509,41 @@
       return box;
     }
 
+    /* histórico de pagamentos (08/12): últimos 12 meses, total por mês e busca por paciente */
+    function historyPanel() {
+      var box = h('div', null, UI.loading()), from = shiftYm(thisMonth, -11) + '-01', to = monthRange(thisMonth)[1];
+      fin().payments(from, to).then(function (all) {
+        clear(box);
+        if (!all.length) { box.appendChild(UI.empty('wallet', 'Nenhum pagamento nos últimos 12 meses', '')); return; }
+        all = all.slice().sort(function (a, b) { return a.paid_on < b.paid_on ? 1 : -1; });
+        var q = UI.field({ label: 'Buscar paciente', type: 'search', optional: true, placeholder: 'Nome do paciente' });
+        var out = h('div', { 'aria-live': 'polite' });
+        function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+        function paint() {
+          clear(out);
+          var term = norm(q.value().trim());
+          var list = term ? all.filter(function (p) { return norm(p.name).indexOf(term) >= 0; }) : all;
+          if (!list.length) { out.appendChild(h('p', { class: 'muted small' }, 'Nenhum pagamento encontrado.')); return; }
+          var total = list.reduce(function (n, p) { return n + p.amount_cents; }, 0);
+          out.appendChild(h('div', { class: 'stat-row' }, stat(money(total), term ? 'Total pago' : 'Total em 12 meses', 'good'), stat(String(list.length), list.length === 1 ? 'Pagamento' : 'Pagamentos')));
+          var byM = {}, order = [];
+          list.forEach(function (p) { var m = p.paid_on.slice(0, 7); if (!byM[m]) { byM[m] = []; order.push(m); } byM[m].push(p); });
+          if (!term && order.length > 1) {
+            var bars = order.slice().reverse().map(function (m) { return { label: T.MONTHS[+m.slice(5, 7) - 1].slice(0, 3), value: byM[m].reduce(function (n, p) { return n + p.amount_cents; }, 0) }; });
+            out.appendChild(h('section', { class: 'card mt16' }, Charts.bars(bars, { max: Math.max.apply(null, bars.map(function (b) { return b.value; })), fmt: money, label: 'Recebido por mês' })));
+          }
+          order.forEach(function (m) {
+            var sum = byM[m].reduce(function (n, p) { return n + p.amount_cents; }, 0);
+            out.appendChild(h('div', { class: 'group-title hist-month' }, h('span', null, T.monthName(m)), h('b', null, money(sum))));
+            out.appendChild(h('div', { class: 'group' }, byM[m].map(function (p) { return payRow(p, { name: true, onClick: function () { S.paymentSheet({ payment: p, record: { id: p.record_id, name: p.name }, onDone: load }); } }); })));
+          });
+        }
+        q.input.addEventListener('input', paint);
+        box.appendChild(q.el); box.appendChild(out); paint();
+      }).catch(function (e) { failBox(box, e, 'financeiro-historico'); });
+      return box;
+    }
+
     function expensesPanel() {
       var box = h('div', null, UI.loading()), r = monthRange(month);
       fin().expenses(r[0], r[1]).then(function (list) {
@@ -527,8 +593,8 @@
         ? 'Mês anterior: recebido ' + money(SM.prev_received_cents) + (pr == null ? '' : ' (' + (pr > 0 ? '+' : '') + pr + '%)') + ', despesas ' + money(SM.prev_expenses_cents) + '. Sessões no mês: ' + SM.sessions_done + '.'
         : 'Sessões no mês: ' + SM.sessions_done + '.'));
       var t = UI.tabs({ label: 'Seções do financeiro', value: tab, cls: 'dense', onChange: function (k) { tab = k; },
-        tabs: [['recebido', 'Recebido'], ['receber', 'A receber' + (SM.pending_count ? ' (' + SM.pending_count + ')' : '')], ['recibos', 'Recibos'], ['despesas', 'Despesas']],
-        render: function (k) { return k === 'receber' ? pendingPanel() : k === 'recibos' ? receiptsPanel() : k === 'despesas' ? expensesPanel() : receivedPanel(); } });
+        tabs: [['recebido', 'Recebido'], ['receber', 'A receber' + (SM.pending_count ? ' (' + SM.pending_count + ')' : '')], ['historico', 'Histórico'], ['recibos', 'Recibos'], ['despesas', 'Despesas']],
+        render: function (k) { return k === 'historico' ? historyPanel() : k === 'receber' ? pendingPanel() : k === 'recibos' ? receiptsPanel() : k === 'despesas' ? expensesPanel() : receivedPanel(); } });
       holder.appendChild(t.el);
     }
     load();

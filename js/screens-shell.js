@@ -119,6 +119,16 @@
       return h('a', { class: 'help-btn ' + cls, href: '#/ajuda', 'aria-current': active === 'ajuda' ? 'page' : null, 'aria-label': 'Preciso de ajuda' }, UI.svg('life-buoy', 20), h('span', { class: 'lbl' }, 'Preciso de ajuda'));
     }
     var withHelp = !pro && !adminMode;
+    /* "Ouvir a tela" (Preferências): lê o conteúdo da tela com a voz do aparelho. Toque de novo para parar. */
+    function readBtn(cls) {
+      if (!window.A11y || !A11y.reader()) return null;
+      var b = h('button', { type: 'button', class: 'icon-btn read-btn ' + cls, 'aria-label': 'Ouvir a tela', 'aria-pressed': 'false', onclick: function () {
+        if (A11y.speaking()) { A11y.stop(); b.setAttribute('aria-pressed', 'false'); return; }
+        var main = document.getElementById('conteudo');
+        if (A11y.speak(main ? main.innerText : '', function () { b.setAttribute('aria-pressed', 'false'); })) b.setAttribute('aria-pressed', 'true');
+      } }, UI.svg('volume-2', 20));
+      return b;
+    }
     if (pro && !adminMode && window.Recorder) Recorder.attach(ctx);   /* so no APK: barra "Gravando" e avisos pendentes da gravacao */
     if (withHelp && window.Assistant) Assistant.attach(ctx);   /* botao redondo do assistente em todas as telas do paciente */
 
@@ -132,17 +142,17 @@
     var node = h('div', { class: 'app', 'data-assist': withHelp ? '1' : null, 'data-joy': pro && !adminMode ? '1' : null, 'data-role': adminMode ? null : (pro ? 'pro' : 'patient') },   /* joystick do psicologo (so no APK: joystick.js) */
       h('a', { class: 'skip-link', href: '#conteudo' }, 'Pular para o conteúdo'),
       h('aside', { class: 'side' },
-        h('div', { class: 'side-top' }, UI.brand('#/inicio'), withBell ? bellButton(ctx) : null),
+        h('div', { class: 'side-top' }, UI.brand('#/inicio'), readBtn('side-read'), withBell ? bellButton(ctx) : null),
         h('nav', { 'aria-label': 'Menu principal' }, sideNav()),
         withHelp ? helpBtn('side-help') : null,
         S.modeSwitch(ctx, true),
         h('div', { class: 'me' }, me(),
-          h('div', { class: 'who' }, h('b', null, p.full_name), h('span', null, S.roleLabel(ctx)), pro && !adminMode && S.planTag && Plans.mine(ctx) ? h('div', { class: 'plan-line' }, S.planTag(ctx)) : null))),
+          h('div', { class: 'who' }, h('b', null, p.full_name), pro && !adminMode && S.planTag && Plans.mine(ctx) ? h('div', { class: 'plan-line' }, S.planTag(ctx)) : null))),
       h('div', null,
         h('header', { class: 'mhead' }, UI.brand('#/inicio'),
           h('div', { class: 'mhead-right' },
-            ctx.admin ? h('a', { class: 'mhead-mode', href: '#/conta', 'aria-label': 'Modo de teste: ' + S.roleLabel(ctx) + '. Trocar em Conta' }, S.roleLabel(ctx)) : null,
             withHelp ? helpBtn('mhead-help') : null,
+            readBtn('mhead-read'),
             lockBtn,
             withBell ? bellButton(ctx) : null,
             h('a', { class: 'mhead-me', href: '#/conta', 'aria-label': 'Minha conta' }, me()))),

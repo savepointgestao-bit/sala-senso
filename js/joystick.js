@@ -13,7 +13,7 @@
   var DIR_LABEL = { up: 'Para cima', right: 'Para a direita', down: 'Para baixo', left: 'Para a esquerda' };
   var ACTIONS = {
     consulta: ['Marcar consulta', 'calendar-plus'],
-    anotacao: ['Gravar anotação', 'mic'],
+    anotacao: ['Nova anotação', 'square-pen'],
     agenda: ['Agenda', 'calendar-days', '#/agenda'],
     pacientes: ['Pacientes', 'users', '#/pacientes'],
     pedidos: ['Pedidos', 'inbox', '#/agenda?aba=pedidos'],

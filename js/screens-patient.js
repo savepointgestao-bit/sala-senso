@@ -48,13 +48,7 @@
         h('div', { class: 'group-title' }, 'Seu diário com ele(a)'),
         h('div', { class: 'item flat share-mode' }, h('span', { class: 'ico-box' }, UI.svg('share-2', 20)),
           h('span', { class: 'grow' }, h('span', { class: 't' }, 'Compartilhar os textos novos'), h('span', { class: 's' }, x.shared_entries ? x.shared_entries + (x.shared_entries === 1 ? ' registro compartilhado' : ' registros compartilhados') : 'Nenhum registro compartilhado ainda'))),
-        seg.el, modeNote,
-                h('div', { class: 'row-actions' }, h('button', { type: 'button', class: 'linkbtn small danger-link', onclick: function () {
-          UI.confirmBox({ title: 'Desvincular de ' + x.name + '?', text: 'Ele(a) deixa de ver seu humor e os textos compartilhados. O histórico de consultas e o cadastro dele(a) ficam com o próprio psicólogo(a).', ok: 'Desvincular', danger: true }).then(function (yes) {
-            if (!yes) return;
-            return API.sharing.unlink(x.professional_id).then(function () { UI.toast('Vínculo desfeito.', 'circle-check'); refresh(); });
-          }).catch(function (e) { UI.toast(UI.errorText(e)); });
-        } }, 'Desvincular')));
+        seg.el, modeNote);   /* o paciente não desvincula mais sozinho (08/12); o psicólogo ainda pode */
     }
 
     /* Pedido que o psicólogo(a) mandou: aceitar vincula; recusar encerra. */
@@ -131,25 +125,101 @@
     return h('span', { class: 'badge ' + m[0] }, m[1]);
   }
 
+  /* Avaliação por aspectos (08/12): barras como a do humor e um campo de sugestões. Anônima. */
+  var RATE = ['Péssimo', 'Ruim', 'Regular', 'Bom', 'Ótimo'];
+  var ASPECTS = { in_person: [['atendimento', 'Atendimento'], ['pontualidade', 'Pontualidade'], ['ambiente', 'Ambiente do consultório']],
+                  online: [['atendimento', 'Atendimento'], ['pontualidade', 'Pontualidade'], ['som', 'Qualidade do som'], ['imagem', 'Qualidade da imagem'], ['conexao', 'Conexão']] };
   function reviewSheet(a, onDone) {
-    var stars = UI.stars({ label: 'Nota da consulta', size: 34 });
-    var liked = UI.field({ label: 'O que você achou da consulta?', type: 'textarea', optional: true, rows: 3, maxlength: 1000 });
-    var sug = UI.field({ label: 'Alguma sugestão?', type: 'textarea', optional: true, rows: 3, maxlength: 1000 });
+    var list = ASPECTS[a.mode] || ASPECTS.in_person;
+    var bars = list.map(function (x) { return { key: x[0], label: x[1], s: S.moodSlider({ label: x[1], words: RATE }) }; });
+    var sug = UI.field({ label: 'Sugestões', type: 'textarea', optional: true, rows: 3, maxlength: 1000 });
     var general = h('div', { 'aria-live': 'polite' });
     var btn = UI.button('Enviar avaliação', { type: 'submit' });
     var sh;
-    var form = h('form', { novalidate: true, onsubmit: function (ev) {
+    var form = h('form', { novalidate: true, class: 'review-form', onsubmit: function (ev) {
       ev.preventDefault(); general.textContent = '';
-      if (!stars.get()) { general.appendChild(UI.notice('warn', 'Escolha de 1 a 5 estrelas.')); return; }
+      var asp = {};
+      bars.forEach(function (b) { if (b.s.get()) asp[b.key] = b.s.get(); });
+      if (!asp.atendimento) { general.appendChild(UI.notice('warn', 'Avalie pelo menos o atendimento.')); return; }
       UI.busy(btn, true);
-      API.booking.review(a.id, stars.get(), liked.value().trim(), sug.value().trim()).then(function () { sh.close('done'); UI.toast('Obrigado pela avaliação.', 'circle-check'); onDone(); })
+      API.booking.review(a.id, null, null, sug.value().trim(), asp).then(function () { sh.close('done'); UI.toast('Obrigado pela avaliação.', 'circle-check'); onDone(); })
         .catch(function (e) { UI.busy(btn, false); Diag.error('avaliar', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível enviar agora. Tente de novo.'))); });
     } },
-      UI.notice('info', h('span', null, h('b', null, 'Sua avaliação é anônima. '), a.professional_name + ' vê a nota e o texto, mas não vê quem avaliou nem qual consulta foi. Não escreva seu nome nem dados que identifiquem você ou outras pessoas.')),
-      h('div', { class: 'field' }, h('div', { class: 'lbl' }, 'Como foi?'), stars.el), liked.el, sug.el, general, btn);
+      bars.map(function (b) { return h('div', { class: 'field rate-row' }, h('div', { class: 'lbl' }, b.label), b.s.el); }), sug.el, general, btn);
     sh = UI.sheet({ title: 'Avaliar a consulta', content: form, focus: null });
     return sh;
   }
+
+  /* ---------------------------------------------------------------- 08/12: entrar na consulta, check-in de humor e Pix */
+  var JOIN_EARLY = 10 * 60000;
+  function endMs(a) { return Date.parse(a.starts_at) + a.duration_minutes * 60000; }
+  S.canJoin = function (a, now) { now = now || Date.now(); return a.status === 'scheduled' && a.mode === 'online' && !!a.meeting_url && now >= Date.parse(a.starts_at) - JOIN_EARLY && now <= endMs(a); };
+  S.canCheckin = function (a, now) { now = now || Date.now(); return a.status === 'scheduled' && !a.checkin_at && now >= Date.parse(a.starts_at) - 24 * 3600000 && now <= endMs(a); };
+  S.joinButton = function (a, cls) { return h('a', { class: 'btn ' + (cls || ''), href: a.meeting_url, target: '_blank', rel: 'noopener' }, UI.svg('video', 18), 'Entrar na consulta'); };
+  var CHECK_WORDS = ['Muito mal', 'Mal', 'Mais ou menos', 'Bem', 'Muito bem'];
+  S.checkinSheet = function (a, onDone) {
+    var mood = S.moodSlider({ label: 'Como você está chegando?' });
+    var note = UI.field({ label: 'Quer contar algo antes?', type: 'textarea', rows: 3, optional: true, maxlength: 300 });
+    var general = h('div', { 'aria-live': 'polite' });
+    var btn = UI.button('Enviar', { type: 'submit' });
+    var sh;
+    var form = h('form', { novalidate: true, onsubmit: function (ev) {
+      ev.preventDefault(); general.textContent = '';
+      if (!mood.get()) { general.appendChild(UI.notice('warn', 'Escolha como você está.')); return; }
+      UI.busy(btn, true);
+      API.booking.checkin(a.id, mood.get(), note.value().trim()).then(function () { sh.close('done'); UI.toast(UI.firstName(a.professional_name) + ' vai ver antes da consulta.', 'circle-check'); if (onDone) onDone(); })
+        .catch(function (e) { UI.busy(btn, false); Diag.error('checkin', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível enviar agora.'))); });
+    } }, mood.el, note.el, general, btn);
+    sh = UI.sheet({ title: 'Antes da consulta', content: form, focus: null });
+    return sh;
+  };
+  function proofFile() {
+    return new Promise(function (resolve, reject) {
+      var input = h('input', { type: 'file', accept: 'image/*', class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
+      document.body.appendChild(input);
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0]; input.remove();
+        if (!file) { resolve(null); return; }
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('photo_invalid')); };
+        img.src = url;
+      });
+      if (window.AppLock && AppLock.hold) AppLock.hold();
+      input.click();
+    });
+  }
+  S.pixSheet = function (a, onDone) {
+    var code = Pix.payload({ key: a.pix.key, name: a.pix.name, city: a.pix.city, amountCents: a.price_cents, txid: 'SENSO' + String(a.id).replace(/-/g, '').slice(0, 20) });
+    var qr = Pix.qrSvg(code, 220);
+    var copyBtn = UI.button('Copiar código Pix', { variant: 'ghost', icon: 'copy', onclick: function () {
+      var done = function () { UI.toast('Código copiado. Cole no app do seu banco.', 'circle-check'); };
+      if (window.Native && Native.copy) { Native.copy(code); done(); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () { box.select(); });
+      else box.select();
+    } });
+    var box = h('textarea', { class: 'pix-code', readonly: true, rows: 3, 'aria-label': 'Código Pix copia e cola' }); box.value = code;
+    var general = h('div', { 'aria-live': 'polite' });
+    var paid = UI.button('Já paguei', { icon: 'circle-check', onclick: function () { claim(null); } });
+    var attach = UI.button('Já paguei e quero mandar o comprovante', { variant: 'ghost', icon: 'paperclip', onclick: function () {
+      proofFile().then(function (b64) { if (b64) claim(b64); }).catch(function () { general.appendChild(UI.notice('bad', 'Não deu para abrir essa imagem.')); });
+    } });
+    var sh;
+    function claim(b64) {
+      general.textContent = ''; UI.busy(paid, true);
+      API.booking.claimPayment(a.id, b64, b64 ? 'image/jpeg' : null).then(function () { sh.close('done'); UI.toast(UI.firstName(a.professional_name) + ' foi avisado(a) do pagamento.', 'circle-check'); if (onDone) onDone(); })
+        .catch(function (e) { UI.busy(paid, false); Diag.error('pix-pago', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível avisar agora.'))); });
+    }
+    sh = UI.sheet({ title: 'Pagar com Pix', content: h('div', { class: 'pix-pay' },
+      h('div', { class: 'pix-amount' }, h('b', null, UI.money(a.price_cents)), h('span', { class: 'muted' }, a.pix.name)),
+      qr ? h('div', { class: 'pix-qr-box' }, qr) : null, box, copyBtn, general, h('div', { class: 'btn-col' }, paid, attach)) });
+    return sh;
+  };
 
   function apptCard(a, reload) {
     var when = a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at;
@@ -160,7 +230,10 @@
     if (a.price_cents != null) details.push(h('span', { class: 'meta' }, UI.svg('banknote', 14), UI.money(a.price_cents) + (a.payment_status === 'paid' ? ' (pago)' : '')));
     var extra = [];
     if (a.status === 'scheduled' && a.mode === 'in_person' && a.office_note) extra.push(h('p', { class: 'small muted mb0' }, UI.svg('map-pin', 14), ' ', a.office_note));
-    if (a.status === 'scheduled' && a.mode === 'online') extra.push(a.meeting_url ? h('a', { class: 'btn sm auto', href: a.meeting_url, target: '_blank', rel: 'noopener' }, UI.svg('video', 16), 'Entrar na consulta') : h('p', { class: 'small muted mb0' }, 'O link da videochamada aparece aqui quando o(a) psicólogo(a) enviar.'));
+    if (a.status === 'scheduled' && a.mode === 'online' && S.canJoin(a)) extra.push(S.joinButton(a, 'sm auto'));
+    else if (a.status === 'scheduled' && a.mode === 'online' && future) extra.push(h('p', { class: 'small muted mb0' }, UI.svg('video', 14), ' Entrar na consulta libera 10 minutos antes.'));
+    if (a.checkin_at && a.checkin_mood) extra.push(h('p', { class: 'small mb0 confirmed' }, UI.svg('smile', 16), ' Você contou que está chegando: ' + CHECK_WORDS[a.checkin_mood - 1].toLowerCase() + '.'));
+    if (a.payment_claimed_at && a.payment_status !== 'paid') extra.push(h('p', { class: 'small mb0 confirmed' }, UI.svg('banknote', 16), ' Pagamento avisado. ' + UI.firstName(a.professional_name) + ' confirma.'));
     if (a.status === 'declined' && a.decline_reason) extra.push(h('p', { class: 'small mb0' }, 'Recado: ', a.decline_reason));
     if (a.status === 'canceled_by_professional' && a.decline_reason) extra.push(h('p', { class: 'small mb0' }, 'Recado: ', a.decline_reason));
     if (a.status === 'reschedule_proposed') {
@@ -194,9 +267,8 @@
         }).catch(function (e) { UI.toast(UI.errorText(e)); });
       } }));
     }
-    if (a.status === 'scheduled' && a.price_cents != null && a.payment_status !== 'paid' && future) {
-      actions.push(h('button', { type: 'button', class: 'btn ghost sm auto', disabled: true, 'aria-disabled': 'true' }, UI.svg('banknote', 16), 'Pagar agora', h('span', { class: 'oauth-soon' }, 'Em breve')));
-    }
+    if (S.canCheckin(a)) actions.push(UI.button('Como estou chegando', { variant: 'ghost', auto: true, icon: 'smile', onclick: function () { S.checkinSheet(a, reload); } }));
+    if (a.pix && a.price_cents != null && a.payment_status !== 'paid' && !a.payment_claimed_at) actions.push(UI.button('Pagar com Pix', { variant: 'ghost', auto: true, icon: 'qr-code', onclick: function () { S.pixSheet(a, reload); } }));
     if (a.can_review) actions.push(UI.button('Avaliar consulta', { auto: true, icon: 'star', onclick: function () { reviewSheet(a, reload); } }));
     return h('article', { class: 'card appt ' + a.status },
       h('div', { class: 'appt-head' }, h('div', { class: 'grow' }, h('div', { class: 'appt-when' }, UI.dt.whenLabel(when)), h('div', { class: 'muted small' }, 'com ' + a.professional_name)), statusBadge(a)),

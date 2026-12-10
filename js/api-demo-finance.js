@@ -253,6 +253,12 @@
       recompute(p.recordId);
       return true;
     },
+    claims: function () {
+      var u = pro();
+      return tick(S.appts.filter(function (a) { return a.proId === u.id && a.paymentClaimedAt && a.paymentStatus !== 'paid' && (a.status === 'scheduled' || a.status === 'done'); })
+        .sort(function (a, b) { return b.paymentClaimedAt - a.paymentClaimedAt; })
+        .map(function (a) { return { id: a.id, record_id: a.recordId, name: recordLabel(a.recordId), starts_at: new Date(a.startsAt).toISOString(), price_cents: a.priceCents, claimed_at: new Date(a.paymentClaimedAt).toISOString(), has_proof: !!a.proof }; }));
+    },
     pending: function () {
       var u = pro(), by = {};
       S.appts.filter(function (a) { return a.proId === u.id && a.paymentStatus === 'pending'; }).sort(function (a, b) { return a.startsAt - b.startsAt; }).forEach(function (a) {

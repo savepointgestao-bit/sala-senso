@@ -789,3 +789,74 @@ a.cta-card.lab-cta { color: inherit; text-decoration: none; }
 .filter-btn:focus-visible, .filter-clear:focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }
 .filter-clear { width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
 .pick-n { color: var(--mute); font-weight: 700; font-size: .9rem; margin-right: 10px; }
+
+/* Agenda (08/12): cada paciente com a sua cor; seleção de horário como no Google Agenda */
+.gcal-ev { --pc: var(--pri); border-left-color: var(--pc); background: color-mix(in srgb, var(--pc) 20%, var(--surface)); }
+.gcal-ev .n { color: color-mix(in srgb, var(--pc) 70%, var(--ink)); }
+.gcal-ev.ev-done { border-left-color: var(--pc); background: color-mix(in srgb, var(--pc) 10%, var(--surface)); opacity: .75; }
+.gcal-ev.ev-no_show { border-left-color: var(--pc); background: color-mix(in srgb, var(--pc) 8%, var(--surface)); }
+.gcal-ev.ev-no_show .n { text-decoration: line-through; }
+.gcal-ev.ev-requested, .gcal-ev.ev-reschedule_proposed { border: 1.5px dashed var(--pc); border-left-width: 4px; background: color-mix(in srgb, var(--pc) 8%, var(--surface)); }
+.gmon-ev { --pc: var(--pri); background: var(--pc); color: #fff; font-weight: 650; border-radius: 6px; padding: 1px 5px; font-size: .68rem; }
+.gmon-ev.ev-done { opacity: .6; }
+.gmon-ev.ev-no_show { opacity: .55; text-decoration: line-through; }
+.gmon-ev.ev-requested, .gmon-ev.ev-reschedule_proposed { background: transparent; color: var(--pc); box-shadow: inset 0 0 0 1.5px var(--pc); }
+.gmon-day { transition: background .18s; }
+.gmon-day:active, .gmon-day.picked { background: color-mix(in srgb, var(--pri) 12%, var(--surface)); }
+.gmon-day.picked .dn { background: var(--pri); color: var(--pri-ink); transform: scale(1.08); transition: transform .16s; }
+.gcal-pick { position: absolute; left: 2px; right: 2px; z-index: 3; border-radius: 8px; background: var(--pri); color: var(--pri-ink); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--pri) 70%, transparent); padding: .2rem .45rem; font-size: .78rem; font-weight: 700; pointer-events: none; transform-origin: top center; animation: gcal-pick-in .2s cubic-bezier(.2, .9, .3, 1.2); }
+.gcal-pick.bye { animation: gcal-pick-out .18s ease-in forwards; }
+@keyframes gcal-pick-in { from { opacity: 0; transform: scaleY(.6); } to { opacity: 1; transform: scaleY(1); } }
+@keyframes gcal-pick-out { to { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .gcal-pick, .gcal-pick.bye { animation: none; } .gmon-day.picked .dn { transform: none; } }
+.hist-month { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 1.2rem; }
+.hist-month b { color: var(--ink); font-size: .9rem; }
+/* Nova anotação (08/12): gravar, escrever ou foto */
+.note-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 4px; }
+.note-opt { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 8px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; transition: border-color .15s, transform .15s, background .15s; }
+.note-opt:active { transform: scale(.97); }
+.note-opt:hover, .note-opt:focus-visible { border-color: var(--pri); background: var(--pri-soft); }
+.note-opt:disabled { opacity: .55; }
+.note-ico { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--pri-soft); color: var(--pri); }
+.note-reading { display: flex; align-items: center; gap: 10px; color: var(--mute); padding: 10px 0; }
+/* bolinha de pendência nos itens da Conta (08/12) */
+.pend-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent); flex: none; margin-right: 4px; }
+/* Bloqueio do app (08/12): senha e padrão */
+.al-kind { margin: 4px auto 14px; max-width: 320px; }
+.al-passform { display: grid; gap: 12px; width: 100%; max-width: 320px; margin: 0 auto; }
+.al-pass { width: 100%; min-height: 52px; border-radius: 14px; border: 1.5px solid var(--line2); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.1rem; padding: 0 16px; text-align: center; letter-spacing: .12em; }
+.al-pass:focus { outline: none; border-color: var(--pri); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 25%, transparent); }
+.al-passform.shake, .pat-pad.shake { animation: al-shake .35s; }
+.pat-pad { display: grid; gap: 14px; justify-items: center; width: 100%; }
+.pat-grid { position: relative; width: min(78vw, 280px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(3, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; }
+.pat-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pat-lines polyline { fill: none; stroke: var(--pri); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.pat-grid.bad .pat-lines polyline { stroke: var(--bad); }
+.pat-dot { display: grid; place-items: center; }
+.pat-dot i { width: 18px; height: 18px; border-radius: 50%; background: var(--line2); transition: transform .12s, background .12s; }
+.pat-dot.on i { background: var(--pri); transform: scale(1.35); box-shadow: 0 0 0 8px color-mix(in srgb, var(--pri) 18%, transparent); }
+.pat-grid.bad .pat-dot.on i { background: var(--bad); box-shadow: 0 0 0 8px color-mix(in srgb, var(--bad) 18%, transparent); }
+.pat-pad.off { opacity: .5; pointer-events: none; }
+.item.off { opacity: .6; }
+/* Avaliação por aspectos (08/12) */
+.review-form .rate-row { margin-bottom: 6px; }
+.review-form .rate-row .lbl { font-weight: 700; }
+.review-sum { display: grid; gap: 12px; text-decoration: none; color: inherit; }
+.review-sum .big { font-size: 1.5rem; letter-spacing: -.02em; }
+.note-opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Paciente (08/12): entrar na consulta, Pix */
+.join-now { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border: 2px solid var(--pri); background: var(--pri-soft); animation: join-pulse 2s ease-in-out 2; }
+.join-now .grow { min-width: 0; }
+@keyframes join-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--pri) 18%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .join-now { animation: none; } }
+.pix-pay { display: grid; gap: 14px; justify-items: center; }
+.pix-amount { display: grid; justify-items: center; gap: 2px; }
+.pix-amount b { font-size: 1.8rem; letter-spacing: -.02em; }
+.pix-qr-box { background: #fff; padding: 10px; border-radius: 16px; border: 1px solid var(--line); }
+.pix-qr { display: block; width: min(60vw, 220px); height: auto; }
+.pix-code { width: 100%; font: .8rem/1.4 ui-monospace, monospace; word-break: break-all; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 10px; resize: none; }
+.pix-pay .btn-col { display: grid; gap: 10px; width: 100%; }
+.claim-row .btn { flex: none; }
+.proof-img { display: block; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+.checkin-box { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--pri-soft); margin-bottom: 12px; }
+.checkin-box .mood-face { flex: none; }

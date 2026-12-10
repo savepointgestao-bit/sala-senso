@@ -291,6 +291,9 @@ button.appt-row:hover { background: var(--surface2); }
 .sos-call { display: grid; gap: .1rem; text-decoration: none; color: var(--ink); background: var(--surface); border: 1.5px solid transparent; border-radius: var(--r-m); padding: .7rem .75rem; text-align: left; }
 .sos-call:hover { border-color: var(--bad); }
 .sos-call.main { border-color: var(--bad); }
+.sos-psy:not(:empty) { margin-top: .5rem; }
+.sos-call.psy { border-color: var(--pri); }
+.sos-call.psy .sos-num { color: var(--pri-text); }
 .sos-num { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; color: var(--bad); font-variant-numeric: tabular-nums; }
 .sos-name { font-weight: 700; font-size: .92rem; }
 .sos-sub { font-size: .76rem; color: var(--mute); line-height: 1.3; }
@@ -421,3 +424,49 @@ button.appt-row:hover { background: var(--surface2); }
 .sigline span { position: relative; top: .3rem; font-size: .75rem; color: var(--mute); }
 .att-view { display: grid; place-items: center; gap: .5rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface2); text-align: center; overflow-wrap: anywhere; }
 .att-view img { max-width: 100%; max-height: 60vh; border-radius: 8px; }
+/* acessibilidade (08/12): ouvir a tela e fonte maior */
+.read-btn { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 0; background: transparent; color: var(--ink); }
+.read-btn:hover { background: var(--surface2); }
+.read-btn[aria-pressed="true"] { background: var(--pri-soft); color: var(--pri-text); }
+@media (min-width: 960px) { .mhead-read { display: none; } }
+@media (max-width: 959px) { .side-read { display: none; } }
+html[data-font="lg"] { font-size: 112.5%; }
+html[data-font="lg"] body { font-size: 17px; }
+.side-top .read-btn { margin-left: auto; }
+.upd-notes { margin: .25rem 0 .75rem; padding-left: 1.2rem; }
+.upd-check { display: block; margin: 1rem auto 0; }
+/* modo de edição de textos e menus (10/12) */
+.ed-bar { position: fixed; left: 0; right: 0; top: 0; z-index: 9000; display: grid; gap: .4rem; padding: calc(.6rem + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) .6rem max(12px, env(safe-area-inset-left, 0px)); background: var(--ink); color: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,.25); font-size: .9rem; }
+.ed-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.ed-row b { flex: 1; min-width: 0; }
+.ed-bar [hidden] { display: none !important; }
+.ed-seg { display: inline-flex; gap: .3rem; }
+.ed-devs { margin-left: auto; }
+.ed-hint { font-size: .8rem; opacity: .8; }
+.ed-count { white-space: nowrap; }
+.ed-bar button { border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); background: transparent; color: inherit; border-radius: 999px; padding: .4rem .8rem; font: inherit; display: inline-flex; align-items: center; gap: .3rem; }
+.ed-bar .ed-tool[aria-pressed="true"] { background: var(--bg); color: var(--ink); }
+.ed-bar .ed-exit { border-color: transparent; text-decoration: underline; }
+.ed-bar .ed-del { border-color: #e88; }
+.ed-arrows { display: inline-flex; gap: .4rem; margin-left: auto; }
+html[data-editor]:not(.ed-inside) body { padding-top: var(--ed-h, 132px); }
+html[data-editor]:not(.ed-inside) .mhead { top: var(--ed-h, 132px); }
+.ed-bar .ed-dev[aria-pressed="true"] { background: var(--bg); color: var(--ink); }
+.ed-stage { position: fixed; inset: var(--ed-h, 132px) 0 0 0; z-index: 8500; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 55%, transparent); overflow: auto; }
+.ed-device { position: relative; overflow: hidden; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.4); background: var(--bg); }
+.ed-device.celular { border-radius: 28px; }
+.ed-iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: var(--bg); }
+html.ed-framed body { overflow: hidden; }
+html[data-editor="textos"] .app *:not(svg):not(path) { cursor: text; }
+html[data-editor="textos"] .app :is(h1,h2,h3,p,span,b,a,button,label,div):hover { outline: 1px dashed var(--pri); outline-offset: 2px; }
+html[data-editor="mover"] .app :is(.item, nav a, .tabs button, .seg button, .chip, .pref-card) { cursor: grab; }
+.ed-editing { outline: 2px solid var(--pri) !important; outline-offset: 2px; background: var(--pri-soft); }
+.ed-changed { box-shadow: inset 0 -2px 0 var(--pri); }
+.ed-picked { outline: 2px solid var(--pri) !important; outline-offset: 2px; }
+.ed-dragging { opacity: .35; }
+.ed-ghost { position: fixed; left: 0; top: 0; z-index: 9500; pointer-events: none; opacity: .9; box-shadow: 0 10px 30px rgba(0,0,0,.3); background: var(--surface); }
+.ed-drop-before { box-shadow: inset 0 3px 0 var(--pri) !important; }
+.ed-drop-after { box-shadow: inset 0 -3px 0 var(--pri) !important; }
+.ed-drop-in { outline: 2px dashed var(--pri); outline-offset: 4px; }
+.ed-new { outline: 2px dashed var(--pri); }
+.ed-list { white-space: pre-wrap; font-size: .85rem; max-height: 50vh; overflow: auto; background: var(--surface2); padding: .75rem; border-radius: 10px; }

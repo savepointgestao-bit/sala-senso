@@ -861,7 +861,10 @@
         function avg(l) { return Math.round(l.reduce(function (s, x) { return s + x; }, 0) / l.length * 100) / 100; }
         var comments = mine.filter(function (x) { return x.liked || x.suggestion; }).map(function (x) { return { stars: x.stars, liked: x.liked, suggestion: x.suggestion }; });
         comments.sort(function (a, b) { return (a.liked || a.suggestion || '') < (b.liked || b.suggestion || '') ? -1 : 1; });   /* sem data, ordem que nao revela quando */
-        return { count: mine.length, hidden: false, avg: avg(mine.map(function (x) { return x.stars; })), distribution: dist,
+        var asp = {};
+        mine.forEach(function (x) { Object.keys(x.aspects || {}).forEach(function (k) { (asp[k] = asp[k] || []).push(x.aspects[k]); }); });
+        var aspects = {}; Object.keys(asp).forEach(function (k) { if (asp[k].length >= 3) aspects[k] = { avg: avg(asp[k]), n: asp[k].length }; });
+        return { count: mine.length, hidden: false, avg: avg(mine.map(function (x) { return x.stars; })), distribution: dist, aspects: aspects,
           by_month: Object.keys(months).sort().filter(function (k) { return months[k].length >= 3; }).map(function (k) { return { month: k, n: months[k].length, avg: avg(months[k]) }; }),
           comments: comments };
       });
