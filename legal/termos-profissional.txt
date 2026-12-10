@@ -1,7 +1,7 @@
 ====================================================================
 DOCUMENTO 02: TERMOS DE USO DO PROFISSIONAL (APP E PORTAL)
 Texto público, aceite no cadastro | Versão 1.0 (10/11/2026), minuta para aprovação jurídica
-Vigência: [DATA-VIGÊNCIA]
+Vigência: 10/12/2026
 ====================================================================
 
 1. ACEITE
@@ -17,8 +17,8 @@ Ao criar uma conta de profissional no Senso (aplicativo Android ou portal), voc�
 Ferramenta de gestão de consultório: pacientes e ficha, agenda, evolução, escalas, documentos, controle financeiro e recibos, e uma área do paciente (portal) com agendamento, confirmação de presença e diário. O Senso NÃO presta serviço psicológico, NÃO intermedia a relação entre você e o paciente e NÃO é plataforma de atendimento. A relação clínica e a responsabilidade técnica são suas. As escalas (PHQ-9, GAD-7) são instrumentos de triagem, não diagnóstico, e não são testes do SATEPSI.
 
 4. PLANOS E PREÇO
-- Há os planos Free, Pro e Pro IA. Os recursos e limites de cada um ficam descritos em [SITE]/planos e na tela Conta, e podem ser ajustados com aviso prévio de 30 dias. O paciente não paga nada ao Senso.
-- Assinatura paga: R$ [PREÇO-PRO] por mês no Pro e R$ [PREÇO-PRO-IA] por mês no Pro IA (ou plano anual, se oferecido), com renovação automática até o cancelamento, sem multa. O acesso vale até o fim do período pago e depois a conta volta ao plano Free.
+- Há os planos Free, Pro e Pro IA. Os recursos e limites de cada um ficam descritos em https://sensogestao.com.br e na tela Conta, e podem ser ajustados com aviso prévio de 30 dias. O paciente não paga nada ao Senso.
+- Assinatura paga: valor mensal de cada plano informado em https://sensogestao.com.br e na tela Conta (ou plano anual, se oferecido), com renovação automática até o cancelamento, sem multa. O acesso vale até o fim do período pago e depois a conta volta ao plano Free.
 - Reajustes com aviso de 30 dias.
 - Contratação à distância pode ser desfeita em 7 dias com devolução dos valores (CDC, art. 49), quando se aplicar.
 - Uso razoável: recursos que têm custo por uso (transcrição e IA) podem ter limite de uso por mês e por hora, informados no plano.
@@ -47,10 +47,10 @@ Recursos opcionais, só no app do celular, conforme o plano.
 O controle financeiro e os recibos do app são registros seus. Hoje o Senso não processa pagamentos de pacientes nem custodia dinheiro. Quando houver cobrança por provedor de pagamento, ele terá termos próprios e será informado antes. Os recibos gerados no app são de sua responsabilidade fiscal e tributária (Carnê-Leão, Receita Saúde e outras). O Senso não substitui contador.
 
 8. DISPONIBILIDADE, BACKUP E SUPORTE
-Fazemos o possível para manter o serviço no ar, mas não garantimos funcionamento ininterrupto e haverá manutenções. Mantemos cópias de segurança do servidor para recuperação de desastre. O backup do app (arquivo com senha) e a cópia do seu prontuário são sua responsabilidade. Suporte: [EMAIL-SUPORTE], em dias úteis.
+Fazemos o possível para manter o serviço no ar, mas não garantimos funcionamento ininterrupto e haverá manutenções. Mantemos cópias de segurança do servidor para recuperação de desastre. O backup do app (arquivo com senha) e a cópia do seu prontuário são sua responsabilidade. Suporte: gestao.senso@gmail.com, em dias úteis.
 
 9. PROPRIEDADE E LICENÇA
-O software, a marca e o design são de [NOME EMPRESARIAL]. Você recebe licença pessoal, não exclusiva e intransferível para usar o app. Seus dados e os dos seus pacientes continuam sendo seus e deles; usamos só para prestar o serviço.
+O software, a marca e o design são de Senso Gestão. Você recebe licença pessoal, não exclusiva e intransferível para usar o app. Seus dados e os dos seus pacientes continuam sendo seus e deles; usamos só para prestar o serviço.
 
 10. PROIBIDO
 Engenharia reversa, uso ilícito, tentar acessar dados de quem não é seu paciente, burlar a verificação do CRP, revender o acesso, sobrecarregar o serviço e gravar ou usar IA para fins que a lei ou a ética proíbam.
@@ -84,7 +84,7 @@ Estes Termos, a Política de Privacidade e o Contrato de Tratamento de Dados for
 Podemos atualizar estes Termos com 30 dias de aviso em mudanças relevantes. Continuar usando depois do aviso significa aceite; se não concordar, cancele.
 
 19. LEI E FORO
-Lei brasileira. Foro de [CIDADE-FORO], sem prejuízo do foro do consumidor quando aplicável.
+Lei brasileira. Foro de Ribeirão Preto/SP, sem prejuízo do foro do consumidor quando aplicável.
 
 20. CONTATO
-[EMAIL-SUPORTE] | [EMAIL-PRIVACIDADE]
+gestao.senso@gmail.com | gestao.senso@gmail.com

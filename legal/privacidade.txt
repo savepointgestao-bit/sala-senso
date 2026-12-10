@@ -1,11 +1,11 @@
 ====================================================================
 DOCUMENTO 01: POLÍTICA DE PRIVACIDADE DO SENSO (APLICATIVO E PORTAL)
 Texto público | Versão 1.0 (10/11/2026), minuta para aprovação jurídica
-Vigência: [DATA-VIGÊNCIA] | Substitui as políticas separadas do app e da plataforma
+Vigência: 10/12/2026 | Substitui as políticas separadas do app e da plataforma
 ====================================================================
 
 1. QUEM SOMOS E QUAIS SÃO OS PAPÉIS
-O Senso é uma ferramenta de gestão de consultório para psicólogos (aplicativo Android e portal na web), oferecida por [NOME EMPRESARIAL], CNPJ [CNPJ], com sede em [ENDEREÇO] ("nós"). Contato sobre privacidade: [EMAIL-PRIVACIDADE]. Encarregado pelo tratamento de dados pessoais: [ENCARREGADO].
+O Senso é uma ferramenta de gestão de consultório para psicólogos (aplicativo Android e portal na web), oferecida por Senso Gestão, CNPJ 55.223.322/0001-91, com sede em Lions Clube, 440, apto 12, Ribeirão Preto/SP ("nós"). Contato sobre privacidade: gestao.senso@gmail.com. Encarregado pelo tratamento de dados pessoais: Luis Augusto da Silva Canabarro.
 O papel de cada um muda conforme o dado (LGPD, art. 5, VI e VII):
 a) DADOS DO ATENDIMENTO: o psicólogo é o CONTROLADOR e nós somos OPERADORES. São a ficha e o cadastro do paciente, as sessões, a agenda, as evoluções, as escalas, os medicamentos, os planos, os documentos e anexos, os pagamentos e recibos, as gravações de consulta, as transcrições e os rascunhos de evolução. Tratamos esses dados só para prestar o serviço, conforme as instruções do psicólogo (Contrato de Tratamento de Dados).
 b) CONTAS E SERVIÇO: somos CONTROLADORES do cadastro e do login do profissional e do paciente, da verificação do CRP, do registro dos aceites, da segurança e dos registros de acesso, do suporte, da cobrança da assinatura do profissional e do diário pessoal do paciente (item 6).
@@ -69,7 +69,7 @@ g) A Anthropic informa que não usa o conteúdo enviado pela API para treinar se
 
 8. COM QUEM COMPARTILHAMOS
 - O psicólogo vinculado, dentro do que o vínculo permite.
-- Operadores contratados, todos sob contrato de tratamento de dados (lista no Anexo A do Contrato de Tratamento de Dados e em [SITE]/operadores): Supabase (banco de dados, autenticação, arquivos e funções, região de São Paulo); AssemblyAI (transcrição, Estados Unidos); Anthropic (rascunho por IA, Estados Unidos); Google (envio de e-mails de conta, como confirmação de cadastro e recuperação de senha); GitHub (hospedagem das páginas do portal, que recebe o endereço IP de quem acessa, nunca dados de pacientes).
+- Operadores contratados, todos sob contrato de tratamento de dados (lista no Anexo A do Contrato de Tratamento de Dados): Supabase (banco de dados, autenticação, arquivos e funções, região de São Paulo); AssemblyAI (transcrição, Estados Unidos); Anthropic (rascunho por IA, Estados Unidos); Google (envio de e-mails de conta, como confirmação de cadastro e recuperação de senha); GitHub (hospedagem das páginas do portal, que recebe o endereço IP de quem acessa, nunca dados de pacientes).
 - Quando houver cobrança, um provedor de pagamento, informado aqui antes de entrar em uso.
 - Equipe de suporte autorizada, que lê pedidos de suporte e confere o CRP, com senha e segundo fator (obrigatório para administradores) e registro de auditoria. Não lê diários nem evoluções.
 - Autoridades, quando a lei ou ordem judicial exigir.
@@ -82,7 +82,7 @@ Os dados ficam em servidor no Brasil. Saem do país em dois casos: (1) a transcr
 Resumo: conta e diário enquanto a conta existir; exclusão em até 30 dias depois do pedido e cópias de segurança expiram em até 30 dias; gravação no celular até 7 dias; áudio no servidor até a transcrição sair (no máximo 3 dias); texto da transcrição e rascunhos até o psicólogo apagar ou a conta ser excluída; pedidos de suporte 2 anos depois de fechados; registros de acesso 6 meses; recibos e dados de cobrança pelo prazo fiscal. O psicólogo guarda o prontuário pelo prazo do CFP.
 
 11. SEUS DIREITOS (LGPD, ART. 18)
-Confirmação do tratamento, acesso, correção, anonimização, bloqueio ou eliminação, portabilidade, informação sobre compartilhamento, revogação do consentimento e oposição quando cabível. Peça por [EMAIL-PRIVACIDADE] ou em Conta > Privacidade. Respondemos em até 15 dias. Pedidos sobre dados do atendimento são tratados também pelo psicólogo, que é o controlador e pode ter o dever legal de guardar registros mesmo se você pedir exclusão. Você também pode reclamar à ANPD (www.gov.br/anpd).
+Confirmação do tratamento, acesso, correção, anonimização, bloqueio ou eliminação, portabilidade, informação sobre compartilhamento, revogação do consentimento e oposição quando cabível. Peça por gestao.senso@gmail.com ou em Conta > Privacidade. Respondemos em até 15 dias. Pedidos sobre dados do atendimento são tratados também pelo psicólogo, que é o controlador e pode ter o dever legal de guardar registros mesmo se você pedir exclusão. Você também pode reclamar à ANPD (www.gov.br/anpd).
 
 12. SEGURANÇA
 Conexão segura (TLS), criptografia dos dados no servidor (AES-256, chave em cofre separado) e no aparelho (Android Keystore), isolamento por linha no banco (cada pessoa só alcança o que lhe pertence), verificação do CRP antes de liberar pacientes, autenticação em dois fatores (recomendada para todos e obrigatória para a equipe), limite de tentativas, saída automática por inatividade (20 minutos para o psicólogo e 60 para o paciente que não marcou "Manter conectado"), confirmação de senha antes de baixar ou apagar dados, registros de auditoria e cópias de segurança criptografadas. No celular: PIN ou digital/rosto com espera progressiva depois de 5 erros. Nenhum sistema é infalível. Se houver incidente que possa causar dano relevante, avisaremos a ANPD, o psicólogo controlador e os titulares nos prazos da regulamentação.
@@ -112,4 +112,4 @@ Nada nesta Política limita os direitos do titular previstos em lei. Podemos tra
 Avisaremos dentro do app e por e-mail antes de mudanças relevantes, e pediremos novo consentimento quando a lei exigir. Guardamos as versões anteriores.
 
 19. CONTATO E AUTORIDADE
-[EMAIL-PRIVACIDADE] | [ENCARREGADO] | Autoridade Nacional de Proteção de Dados (ANPD): www.gov.br/anpd
+gestao.senso@gmail.com | Luis Augusto da Silva Canabarro | Autoridade Nacional de Proteção de Dados (ANPD): www.gov.br/anpd

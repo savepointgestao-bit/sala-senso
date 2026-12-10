@@ -1,11 +1,11 @@
 ====================================================================
 DOCUMENTO 03: TERMOS DE USO DO PACIENTE (PORTAL)
 Texto público, aceite no cadastro | Versão 1.0 (10/11/2026), minuta para aprovação jurídica
-Vigência: [DATA-VIGÊNCIA] | Linguagem simples de propósito
+Vigência: 10/12/2026 | Linguagem simples de propósito
 ====================================================================
 
 1. O QUE É O PORTAL
-Um espaço gratuito para você acompanhar suas sessões com seu(sua) psicólogo(a): ver sua agenda, pedir ou confirmar horários, confirmar presença e, se quiser, escrever um diário. É oferecido por [NOME EMPRESARIAL] e ligado à conta do(a) profissional que atende você.
+Um espaço gratuito para você acompanhar suas sessões com seu(sua) psicólogo(a): ver sua agenda, pedir ou confirmar horários, confirmar presença e, se quiser, escrever um diário. É oferecido por Senso Gestão e ligado à conta do(a) profissional que atende você.
 
 2. O QUE O PORTAL NÃO É
 - Não é atendimento psicológico, nem substitui sua sessão.
@@ -55,7 +55,7 @@ O portal pode ficar fora do ar para manutenção ou por falha de terceiros. Nenh
 Podemos mudar estes Termos avisando você antes, no portal e por e-mail. Podemos suspender contas que violem as regras. Se o(a) profissional deixar de usar o Senso, o vínculo termina e você mantém seu diário e pode exportá-lo por 30 dias antes da exclusão, se não quiser continuar. Registros eletrônicos (data, hora e versão do texto aceito) servem como prova do seu aceite.
 
 12. LEI E FORO
-Lei brasileira. Foro do seu domicílio, como consumidor, ou o de [CIDADE-FORO] se você preferir.
+Lei brasileira. Foro do seu domicílio, como consumidor, ou o de Ribeirão Preto/SP se você preferir.
 
 13. CONTATO
-[EMAIL-SUPORTE] | [EMAIL-PRIVACIDADE]
+gestao.senso@gmail.com | gestao.senso@gmail.com

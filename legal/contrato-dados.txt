@@ -1,10 +1,10 @@
 ====================================================================
 DOCUMENTO 04: CONTRATO DE TRATAMENTO DE DADOS PESSOAIS (PSICÓLOGO x SENSO)
 Texto público, aceite eletrônico no cadastro do profissional | Versão 1.0 (10/11/2026), minuta para aprovação jurídica
-Vigência: [DATA-VIGÊNCIA]
+Vigência: 10/12/2026
 PARTES
 Controlador: o(a) psicólogo(a) identificado(a) na conta (nome e CRP).
-Operadora: [NOME EMPRESARIAL], CNPJ [CNPJ], [ENDEREÇO] ("Senso").
+Operadora: Senso Gestão, CNPJ 55.223.322/0001-91, Lions Clube, 440, apto 12, Ribeirão Preto/SP ("Senso").
 Base: LGPD, arts. 37 a 42 e 46 a 49.
 ====================================================================
 
@@ -31,7 +31,7 @@ d) Não acessar o conteúdo de diários, evoluções, transcrições e rascunhos
 e) Comunicar ao Controlador, em até 48 horas da ciência, qualquer incidente de segurança com dados dele, com as informações disponíveis, para que ele cumpra o art. 48 da LGPD e a Resolução CD/ANPD nº 15/2024.
 f) Ajudar o Controlador a atender pedidos de titulares (acesso, correção, eliminação e outros) e a elaborar relatório de impacto, quando solicitado.
 g) Manter registro das operações de tratamento.
-h) Manter a lista de suboperadores no Anexo A e em [SITE]/operadores, e avisar com 30 dias antes de incluir novo suboperador. O Controlador pode se opor por motivo razoável de privacidade ou segurança; não havendo solução, pode encerrar o contrato sem custo.
+h) Manter a lista de suboperadores no Anexo A , e avisar com 30 dias antes de incluir novo suboperador. O Controlador pode se opor por motivo razoável de privacidade ou segurança; não havendo solução, pode encerrar o contrato sem custo.
 i) Responder pelos atos dos suboperadores como pelos próprios e impor a eles obrigações equivalentes às deste contrato.
 j) Hospedar o banco de dados no Brasil. Qualquer transferência internacional segue o Anexo C.
 
@@ -60,7 +60,7 @@ As partes mantêm sigilo sobre as informações não públicas trocadas, durante
 Ao encerrar, a Operadora dá 30 dias para o Controlador exportar seus dados e depois elimina os dados dele, salvo os que a lei exigir guardar (registros de acesso por 6 meses e dados fiscais pelo prazo legal). As cópias de segurança expiram em até 30 dias. A Operadora confirma a eliminação por e-mail, a pedido.
 
 12. FORO
-[CIDADE-FORO].
+Ribeirão Preto/SP.
 ACEITE: o Controlador aceita este contrato de forma eletrônica no cadastro e a Operadora guarda data, hora, versão e identificação do aceite.
 
 ANEXO A. SUBOPERADORES AUTORIZADOS
