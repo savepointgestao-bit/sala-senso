@@ -1,4 +1,4 @@
-/* Senso: aviso de versão nova do APK (10/12/2026). Só roda no app (window.Native). Lê https://sensogestao.com.br/app/versao.json
+/* Senso: aviso de versão nova do APK (10/12/2026). Só roda no app (window.Native). Lê a versão no servidor (API.appVersion, app_settings 'app_version'; o APK só fala com o servidor)
    { "versao": "2.8.6", "url": "https://sensogestao.com.br/app/Senso.apk", "novidades": ["..."] } e, se for mais nova que a instalada,
    mostra a janela com "Atualizar" (abre o download no navegador; o Android pede para instalar) e "Depois" (lembra de novo em 3 dias).
    Opcional: nunca trava o app. Confere ao abrir e quando volta ao app, no máximo a cada 12 horas. */
@@ -44,7 +44,9 @@
     var cur = Native.version();
     if (!cur) return Promise.resolve(null);
     wr(LAST, String(Date.now()));
-    return fetch(SRC + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+    /* do servidor do Senso (o APK bloqueia o resto da rede); o arquivo do site fica de reserva para o navegador */
+    var get = window.API && API.appVersion ? API.appVersion() : fetch(SRC + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+    return get.then(function (v) {
       if (!v || typeof v.versao !== 'string' || !newer(v.versao, cur)) return false;
       var sk = String(rd(SKIP) || '').split('|');
       if (!force && sk[0] === v.versao && Date.now() - (+sk[1] || 0) < LATER) return false;

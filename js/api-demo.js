@@ -187,6 +187,7 @@
       });
     },
 
+    appVersion: function () { return tick(null).then(function () { return window.__SENSO_APP_VERSION || null; }); },
     policy: function () {
       var u = cur();
       return tick(null).then(function () {

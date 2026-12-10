@@ -190,6 +190,8 @@
 
     /* Situacao da conta para decidir a tela: cadastro completo, tipo, equipe, 2 fatores exigido e cadastrado (vem do banco). */
     policy: function () { return sb.rpc('my_auth_policy').then(ok); },
+    /* última versão do APK (aviso de atualização). Vem do servidor porque o app só fala com ele. */
+    appVersion: function () { return sb.rpc('app_version').then(ok); },
     /* Completa o cadastro de quem entrou com Google ou Microsoft. As mesmas regras do cadastro por e-mail valem no banco. */
     completeSignup: function (role, d) {
       var data = { role: role, full_name: d.fullName, doc_version: cfg.docVersion, accept_terms: true, accept_privacy: true };
