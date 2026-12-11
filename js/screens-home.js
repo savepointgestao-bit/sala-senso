@@ -511,22 +511,6 @@
     return null;
   }
 
-
-  function editorSheet(ctx) {
-    var cur = ctx.mode || 'admin';
-    var s = UI.sheet({ title: 'Editar textos e menus', small: true, content: [
-      h('p', { class: 'muted' }, 'Escolha qual parte do Senso quer editar. As mudanças ficam numa lista neste aparelho; ninguém mais vê.'),
-      h('div', { class: 'group' }, [['patient', 'Paciente', 'user'], ['professional', 'Psicólogo(a)', 'stethoscope'], ['admin', 'Administrador', 'shield-check']].map(function (o) {
-        return h('button', { type: 'button', class: 'item', onclick: function () {
-          var go = function () { Editor.start(o[0]); s.close(); var to = o[0] === 'admin' ? '#/equipe' : '#/inicio'; if (location.hash === to) refresh(); else location.hash = to; };
-          if (o[0] === cur) return go();
-          API.admin.setMode(o[0]).then(go).catch(function (e) {
-            UI.toast(/professional_profile_required/.test(String((e && e.message) || '')) ? 'Esta conta não tem cadastro de psicólogo.' : 'Não deu para trocar agora.');
-          });
-        } }, h('span', { class: 'ico-box' }, UI.svg(o[2], 20)), h('span', { class: 'grow t' }, o[1]), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
-      }))
-    ] });
-  }
   S.account = function (ctx, section) {
     var me = ctx.me, p = me.profile, pro = me.professional, isPro = p.role === 'professional';
 
@@ -747,13 +731,6 @@
     rows.push(linkRow('lock', 'Privacidade e dados', '#/conta/privacidade'));
     rows.push(linkRow('life-buoy', 'Suporte', '#/suporte'));
     if (ctx.admin) rows.push(linkRow('flask-conical', 'Modo de teste', '#/conta/teste'));
-    /* Editar textos e menus (10/12): só a conta dona da equipe. Escolhe a visão e liga o modo de edição (editor.js). */
-    var edSlot = h('div');
-    if (ctx.admin && window.Editor && API.admin && API.admin.team) API.admin.team().then(function (t) {
-      if (!t || t.me !== 'owner') return;
-      edSlot.appendChild(h('div', { class: 'group mt8' }, h('button', { type: 'button', class: 'item', onclick: function () { editorSheet(ctx); } },
-        h('span', { class: 'ico-box' }, UI.svg('pencil', 20)), h('span', { class: 'grow t' }, 'Editar textos e menus'), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)))));
-    }).catch(function () { /* sem equipe, sem botão */ });
     var upd = null;
     if (window.Update) {
       upd = h('button', { type: 'button', class: 'linkbtn small muted upd-check', onclick: function () {
@@ -765,6 +742,6 @@
         });
       } }, 'Versão ' + Update.version() + ' · Procurar atualização');
     }
-    return S.shell(ctx, 'conta', [h('h1', { class: 'mb16' }, 'Conta'), head, h('div', { class: 'group' }, rows), edSlot, h('div', { class: 'row-actions' }, sair), upd]);
+    return S.shell(ctx, 'conta', [h('h1', { class: 'mb16' }, 'Conta'), head, h('div', { class: 'group' }, rows), h('div', { class: 'row-actions' }, sair), upd]);
   };
 })();
