@@ -142,6 +142,23 @@
     if (f.input.value) f.input.value = formatPhone(f.input.value);
     return f;
   }
+  /* CPF (15/12): mascara 000.000.000-00 e conferencia dos digitos verificadores. */
+  function cpfDigits(v) { return String(v || '').replace(/\D/g, '').slice(0, 11); }
+  function formatCpf(v) {
+    var d = cpfDigits(v);
+    return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+  }
+  function cpfOk(v) {
+    var d = cpfDigits(v);
+    if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+    function dv(n) { var s = 0; for (var i = 0; i < n; i++) s += +d[i] * (n + 1 - i); var r = (s * 10) % 11; return r === 10 ? 0 : r; }
+    return dv(9) === +d[9] && dv(10) === +d[10];
+  }
+  function cpfField(o) {
+    var f = UI.field(Object.assign({ type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 14, placeholder: '000.000.000-00' }, o));
+    f.input.addEventListener('input', function () { var v = formatCpf(f.input.value); if (v !== f.input.value) f.input.value = v; });
+    return f;
+  }
   /* Numero para o link do WhatsApp: so digitos, com 55 na frente. */
   function waNumber(raw) {
     var d = digits(raw).replace(/^0+/, '');
@@ -276,7 +293,7 @@
   };
   function reviewTagName(k) { var all = REVIEW_TAGS.good.concat(REVIEW_TAGS.bad); for (var i = 0; i < all.length; i++) if (all[i][0] === k) return all[i][1]; return k; }
 
-  Object.assign(UI, { REVIEW_TAGS: REVIEW_TAGS, reviewTagName: reviewTagName, timeSheet: timeSheet, sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, waNumber: waNumber, waLink: waLink, copyText: copyText,
+  Object.assign(UI, { REVIEW_TAGS: REVIEW_TAGS, reviewTagName: reviewTagName, timeSheet: timeSheet, sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, cpfField: cpfField, cpfOk: cpfOk, cpfDigits: cpfDigits, formatCpf: formatCpf, waNumber: waNumber, waLink: waLink, copyText: copyText,
     tabs: tabs, empty: empty, pageHead: pageHead, loading: loading, errorText: errorText, digits: digits,
     dt: { parts: parts, dayOf: dayOf, hmOf: hmOf, today: todaySP, addDays: addDays, dow: dowOf, at: atSP, dayLabel: dayLabel, whenLabel: whenLabel, monthName: monthName, ageOn: ageOn, MONTHS: MONTHS, MON3: MON3, WEEK: WEEK, WEEK3: WEEK3 },
     money: money });

@@ -95,6 +95,7 @@
       if (window.__SENSO_TEST_PHONE && !d._semFone) d.phone = '(16) 99000-' + String(1000 + Math.floor(Math.random() * 9000));
       else return 'phone_invalid';
     }
+    if (d.cpf && !UI.cpfOk(d.cpf)) return 'cpf_invalid';
     if (role === 'patient') {
       var bad = birthRules(d.birthDate, d.guardianName, d.guardianPhone);
       if (bad) return bad;

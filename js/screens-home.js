@@ -561,8 +561,9 @@
     if (!canMfa) {
       mfaRow = null; /* paciente nao usa 2FA: nao mostra linha "em breve" */
     } else if (enrolled) {
+      var how = ctx.mfa.totp && ctx.mfa.wa ? 'App autenticador e WhatsApp' : (ctx.mfa.wa ? 'Pelo WhatsApp' + (ctx.mfa.waEnd ? ' terminado em ' + ctx.mfa.waEnd : '') : 'Pelo app autenticador');
       mfaRow = h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('shield-check', 20)),
-        h('span', { class: 't' }, 'Verificação em duas etapas'), h('span', { class: 'badge ok tag' }, 'Ativa'));
+        h('span', null, h('span', { class: 't' }, 'Verificação em duas etapas'), h('span', { class: 's' }, how)), h('span', { class: 'badge ok tag' }, 'Ativa'));
       /* uma linha só: "Ativa" e, quando não é obrigatória, o botão pequeno para desativar ali mesmo */
     } else {
       mfaRow = linkRow('shield-check', 'Verificação em duas etapas', '#/ativar-2fa', 'Recomendada');
@@ -571,9 +572,16 @@
     if (canMfa && enrolled && !mustMfa) {
       mfaOff = h('button', { type: 'button', class: 'btn ghost auto sm', 'aria-label': 'Desativar verificação em duas etapas', onclick: function () {
         mfaOff.disabled = true;
-        S.confirmIdentity({ title: 'Desativar verificação em duas etapas', text: 'Por segurança, confirme sua senha e o código do app.', confirmLabel: 'Desativar', danger: true, needsCode: true, back: 'conta' }).then(function (ok) {
+        /* so WhatsApp: a sessao ja passou pelo codigo; confirma e desliga. Com o app: senha e codigo do app, como antes (e desliga o WhatsApp junto). */
+        var ask = ctx.mfa.totp
+          ? S.confirmIdentity({ title: 'Desativar verificação em duas etapas', text: 'Por segurança, confirme sua senha e o código do app.', confirmLabel: 'Desativar', danger: true, needsCode: true, back: 'conta' })
+          : UI.confirmBox({ title: 'Desativar verificação em duas etapas?', text: 'Sua conta fica protegida só pela senha.', ok: 'Desativar', danger: true });
+        ask.then(function (ok) {
           if (!ok) { mfaOff.disabled = false; return; }
-          return API.mfa.unenroll(ctx.mfa.factorId).then(function () { Diag.log('mfa:desativado'); UI.toast('Verificação em duas etapas desativada.', 'shield-check'); refresh(); });
+          var steps = [];
+          if (ctx.mfa.wa) steps.push(API.waOtp.disable());
+          return Promise.all(steps).then(function () { return ctx.mfa.totp ? API.mfa.unenroll(ctx.mfa.factorId) : true; })
+            .then(function () { Diag.log('mfa:desativado'); UI.toast('Verificação em duas etapas desativada.', 'shield-check'); refresh(); });
         }).catch(function (e) { mfaOff.disabled = false; Diag.error('mfa-off', e); UI.toast(sensitiveError(e) || 'Não deu para desativar agora.'); });
       } }, 'Desativar');
       mfaRow.appendChild(mfaOff);

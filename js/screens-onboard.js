@@ -140,6 +140,7 @@
     var today = UI.today();
     var name = o.nameField || UI.field({ label: 'Nome completo', autocomplete: 'name', required: true, autocapitalize: 'words', maxlength: 120 });
     var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true });
+    var cpf = UI.cpfField({ label: 'CPF', optional: true });
     var birth = UI.field({ label: 'Data de nascimento', type: 'date', autocomplete: 'bday', required: true, max: today, min: '1900-01-01' });
     var gName = UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120 });
     var gPhone = UI.phoneField({ label: 'Celular (WhatsApp) do responsável', required: true });
@@ -186,6 +187,7 @@
       var nm = name.value().trim();
       if (nm.length < 3 || nm.split(/\s+/).length < 2) bad(name, 'Digite nome e sobrenome.');
       if (!UI.phoneOk(phone.value())) bad(phone, 'Digite o celular com DDD.');
+      if (cpf.value().trim() && !UI.cpfOk(cpf.value())) bad(cpf, 'CPF inválido. Confira os números.');
       var a = UI.ageFrom(birth.value());
       if (a === null || a < 0 || a > 120) bad(birth, 'Informe a data de nascimento.');
       var minor = isMinor();
@@ -199,14 +201,17 @@
       if (!terms.checked()) { terms.setError('Aceite os Termos e a Política para continuar.'); bads.push(terms.input); }
       if (!health.checked()) { health.setError('Sem essa autorização não dá para criar a conta.'); bads.push(health.input); }
       var data = { fullName: nm, phone: phone.value().trim(), birthDate: birth.value() };
+      if (cpf.value().trim()) data.cpf = UI.cpfDigits(cpf.value());
       if (minor) { data.guardianName = gName.value().trim(); data.guardianPhone = gPhone.value().trim(); }
       if (st.info && st.code) { data.inviteCode = st.code; data.acceptLink = !!(st.accept && st.accept.checked()); }
       return { data: data, bads: bads };
     }
 
     return {
-      parts: { identity: (o.nameField ? [] : [name.el]).concat([phone.el, birth.el, minorBox]), invite: invBox, consent: [terms.el, health.el, consentBox, S.waNotice()] },
-      collect: collect
+      parts: { identity: (o.nameField ? [] : [name.el]).concat([phone.el, cpf.el, birth.el, minorBox]), invite: invBox, consent: [terms.el, health.el, consentBox, S.waNotice()] },
+      collect: collect,
+      phone: phone,
+      cpf: cpf
     };
   };
 

@@ -19,6 +19,7 @@
   function planOf(u) { return u.plan || 'free'; }
   function emit(ev) { listeners.forEach(function (f) { try { f(ev); } catch (e) { /* ignore */ } }); }
   function tick(v) { return new Promise(function (res) { setTimeout(function () { res(v); }, 60); }); }
+  var notices = [];
   function cur() { return session ? users[session.email] : null; }
   function recent() { return Date.now() - lastAuth <= 600000; }
   var workload = { daily: null, weekly: null };
@@ -30,9 +31,9 @@
 
   /* Mesmas regras do banco para baixar ou apagar dados: profissional com 2 fatores e identidade confirmada ha ate 10 min. */
   /* Igual ao banco: o codigo (aal2) vale sempre para quem cadastrou o app autenticador; sem app, so se a obrigatoriedade estiver ligada. */
-  function mfaOk(u) { return session.aal === 'aal2' || (!mfaRequired && !(u.factor && u.factor.verified)); }
+  function mfaOk(u) { return session.aal === 'aal2' || (!mfaRequired && !(u.factor && u.factor.verified) && !u.waMfa); }
   /* Conta de equipe valida: admin E (codigo confirmado, ou sem app cadastrado enquanto a obrigatoriedade da equipe estiver desligada). */
-  function adminOk(u) { return !!(u && u.admin && session && (session.aal === 'aal2' || (!adminMfaRequired && !(u.factor && u.factor.verified)))); }
+  function adminOk(u) { return !!(u && u.admin && session && (session.aal === 'aal2' || (!adminMfaRequired && !(u.factor && u.factor.verified) && !u.waMfa))); }
   function sensitive(u) {
     if (!u || !session) throw err('not_allowed', 'not_allowed');
     if (u.role === 'professional' && !mfaOk(u)) throw err('mfa_required', 'mfa_required');
@@ -73,9 +74,16 @@
     session: function () { return tick(session ? { email: session.email } : null); },
     onAuth: function (cb) { listeners.push(cb); },
 
+    signupTaken: function (email, phone, cpf) {
+      var c = String(cpf || '').replace(/\D/g, '');
+      var cp = c.length === 11 && Object.keys(users).some(function (k) { return String((users[k].meta || {}).cpf || '').replace(/\D/g, '') === c; });
+      var e = String(email || '').trim().toLowerCase(), d = String(phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+      var ph = d.length >= 10 && Object.keys(users).some(function (k) { var m = users[k].meta || {}; return String(m.phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '') === d; });
+      return tick({ email: !!users[e], phone: !!ph, cpf: !!cp });
+    },
     signUp: function (role, data) {
       var email = String(data.email).trim().toLowerCase();
-      if (users[email]) return tick({ needsConfirmation: true });   // igual ao Supabase: nao revela se o e-mail ja existe
+      if (users[email]) return tick(null).then(function () { throw err('email_taken', 'email_taken'); });
       /* Mesmas regras do banco (private.create_account). Pelo cadastro por e-mail o Supabase so devolve "Database error saving new user". */
       var bad = care().profileRules(role, data);
       if (bad) return tick(null).then(function () { throw err('unexpected_failure', 'Database error saving new user'); });
@@ -187,6 +195,7 @@
       });
     },
 
+    waOtpOn: function () { return tick(window.__SENSO_WA_OTP !== false); },
     appVersion: function () { return tick(null).then(function () { return window.__SENSO_APP_VERSION || null; }); },
     policy: function () {
       var u = cur();
@@ -207,7 +216,7 @@
         if (bad === 'crp') throw err('23514', 'professionals check violation');
         if (bad) throw err('P0001', bad);
         u.role = role; u.verification = 'pending';
-        u.meta = { fullName: d.fullName, phone: d.phone || '', birthDate: d.birthDate || null, crpRegion: d.crpRegion, crpNumber: d.crpNumber,
+        u.meta = { fullName: d.fullName, phone: d.phone || '', birthDate: d.birthDate || null, crpRegion: d.crpRegion, crpNumber: d.crpNumber, cpf: d.cpf || null,
           guardianName: care().isMinor(d.birthDate) ? d.guardianName : null, guardianPhone: care().isMinor(d.birthDate) ? d.guardianPhone : null };
         u.consents = [{ kind: 'terms', granted: true }, { kind: 'privacy', granted: true }, { kind: role === 'professional' ? 'dpa' : 'portal_health_data', granted: true }];
         roleHint = null;
@@ -216,10 +225,35 @@
       });
     },
 
+    /* Codigos pelo WhatsApp no modo demonstracao: o codigo e sempre 123456. */
+    waOtp: {
+      confirmSend: function () { return tick({ ok: true }); },
+      confirmVerify: function (email, code) {
+        var u = users[String(email || '').trim().toLowerCase()];
+        if (String(code).replace(/\D/g, '') !== '123456') return tick(null).then(function () { throw err('wrong', 'wrong'); });
+        if (u) u.confirmed = true;
+        return tick({ ok: true });
+      },
+      send: function (purpose) {
+        var u = cur(); if (!u) return tick(null).then(function () { throw err('unauthorized', 'unauthorized'); });
+        if (purpose === 'login' && !u.waMfa) return tick(null).then(function () { throw err('no_phone', 'no_phone'); });
+        return tick({ ok: true, phone_end: String((u.meta && u.meta.phone) || '').replace(/\D/g, '').slice(-4) });
+      },
+      verify: function (purpose, code) {
+        var u = cur(); if (!u) return tick(null).then(function () { throw err('unauthorized', 'unauthorized'); });
+        if (String(code).replace(/\D/g, '') !== '123456') return tick(null).then(function () { throw err('wrong', 'wrong'); });
+        if (purpose === 'enroll') u.waMfa = true;
+        session.aal = 'aal2'; lastAuth = Date.now();
+        return tick({ ok: true });
+      },
+      disable: function () { var u = cur(); if (!u || session.aal !== 'aal2') return tick(null).then(function () { throw err('not_allowed', 'not_allowed'); }); u.waMfa = false; return tick(true); }
+    },
     mfa: {
       status: function () {
-        var u = cur();
-        return tick({ enrolled: !!(u && u.factor && u.factor.verified), verified: !!(session && session.aal === 'aal2'), factorId: u && u.factor ? u.factor.id : null });
+        var u = cur(), totp = !!(u && u.factor && u.factor.verified), wa = !!(u && u.waMfa);
+        var ph = String((u && u.meta && u.meta.phone) || '').replace(/\D/g, '');
+        return tick({ enrolled: totp || wa, verified: !!(session && session.aal === 'aal2'), factorId: u && u.factor ? u.factor.id : null,
+          totp: totp, wa: wa, waEnd: ph.slice(-4), hasPhone: ph.length >= 10 });
       },
       enroll: function () {
         var u = cur();
@@ -257,7 +291,44 @@
     _tickets: function () { return tickets; },
 
     /* equipe: mesmas regras do banco (conta de admin; o codigo so e exigido de quem cadastrou o app ou se a chave da equipe estiver ligada) */
+    notices: {
+      pending: function () {
+        var u = cur(); if (!u) return tick([]);
+        return tick(notices.filter(function (n) { return n.active && (n.audience === 'all' || n.audience === u.role) && !(n.seenBy[u.id]); })
+          .sort(function (a, b) { return a.activatedAt - b.activatedAt; }).map(function (n) { return { id: n.id, title: n.title, body: n.body }; }));
+      },
+      seen: function (id) { var u = cur(); notices.forEach(function (n) { if (n.id === id && u) n.seenBy[u.id] = true; }); return tick(true); }
+    },
     admin: {
+      notices: function () {
+        if (!adminOk(cur())) return tick(null).then(function () { throw err('not_allowed', 'not_allowed'); });
+        return tick(notices.slice().reverse().map(function (n) { return { id: n.id, title: n.title, body: n.body, audience: n.audience, active: n.active, created_at: n.created, seen: Object.keys(n.seenBy).length }; }));
+      },
+      noticeSave: function (id, title, body, audience) {
+        var u = cur();
+        if (!adminOk(u) || u.teamRole !== 'owner') return tick(null).then(function () { throw err('not_allowed', 'not_allowed'); });
+        title = String(title || '').trim(); body = String(body || '').trim();
+        if (title.length < 2 || title.length > 80 || body.length < 2 || body.length > 1000 || ['all', 'patient', 'professional'].indexOf(audience) < 0) return tick(null).then(function () { throw err('invalid_data', 'invalid_data'); });
+        var n = id && notices.filter(function (x) { return x.id === id; })[0];
+        if (id && !n) return tick(null).then(function () { throw err('not_found', 'not_found'); });
+        if (!n) { seq += 1; n = { id: 'aviso-' + seq, active: false, activatedAt: 0, created: new Date().toISOString(), seenBy: {} }; notices.push(n); }
+        n.title = title; n.body = body; n.audience = audience;
+        return tick(n.id);
+      },
+      noticeActive: function (id, on) {
+        var u = cur();
+        if (!adminOk(u) || u.teamRole !== 'owner') return tick(null).then(function () { throw err('not_allowed', 'not_allowed'); });
+        var n = notices.filter(function (x) { return x.id === id; })[0];
+        if (!n) return tick(null).then(function () { throw err('not_found', 'not_found'); });
+        n.active = !!on; if (on) n.activatedAt = Date.now();
+        return tick(!!on);
+      },
+      noticeDelete: function (id) {
+        var u = cur();
+        if (!adminOk(u) || u.teamRole !== 'owner') return tick(null).then(function () { throw err('not_allowed', 'not_allowed'); });
+        notices = notices.filter(function (x) { return x.id !== id; });
+        return tick(true);
+      },
       professionals: function (status, plan) {
         var u = cur(), want = status || 'pending';
         if (!adminOk(u)) return tick([]);

@@ -213,6 +213,39 @@
     });
   }
 
+  /* 15/12 (o app demorava ~1,5 s para trocar de aba): o contexto (perfil, regras, 2FA, nível) era buscado de novo a cada troca,
+     em 3 idas ao servidor uma depois da outra. Agora a troca usa o que já tem e confere no servidor por trás; se algo mudou, redesenha. */
+  var ctxCache = null, ctxKey = '', ctxAt = 0, ctxBusy = null;
+  var CTX_MAX = 10 * 60000;
+  function sig(c) { try { return JSON.stringify([c.me, c.policy, c.auth, c.mfa, c.mfaOk, c.mode, c.progress]); } catch (e) { return String(Math.random()); } }
+  function fetchContext(key) {
+    if (ctxBusy && ctxBusy.key === key) return ctxBusy.p;
+    var p = loadContext().then(function (c) { if (ctxBusy && ctxBusy.p === p) ctxBusy = null; ctxCache = c; ctxKey = key; ctxAt = Date.now(); return c; },
+      function (e) { if (ctxBusy && ctxBusy.p === p) ctxBusy = null; throw e; });
+    ctxBusy = { key: key, p: p };
+    return p;
+  }
+  function getContext(sess) {
+    var key = (sess && sess.email) || '?';
+    if (ctxCache && ctxKey === key && Date.now() - ctxAt < CTX_MAX) {
+      var before = sig(ctxCache);
+      fetchContext(key).then(function (c) { if (sig(c) !== before) render(); }, function () { /* sem rede: fica o que tem */ });
+      return Promise.resolve(ctxCache);
+    }
+    return fetchContext(key);
+  }
+  function dropContext() { ctxCache = null; ctxKey = ''; ctxAt = 0; ctxBusy = null; }
+  /* o que muda o contexto (modo da equipe, cadastro, 2FA, perfil, aceites): depois disso a próxima tela busca de novo */
+  ['admin.setMode', 'completeSignup', 'mfa.enroll', 'mfa.verify', 'mfa.unenroll', 'waOtp.verify', 'waOtp.disable', 'updateProfile', 'setConsent', 'setAvatar'].forEach(function (path) {
+    var parts = path.split('.'), obj = API;
+    for (var i = 0; i < parts.length - 1; i++) obj = obj && obj[parts[i]];
+    var k = parts[parts.length - 1];
+    if (!obj || typeof obj[k] !== 'function') return;
+    var f = obj[k];
+    obj[k] = function () { var r = f.apply(this, arguments); dropContext(); return r && r.then ? r.then(function (x) { dropContext(); return x; }) : r; };
+  });
+  window.App = Object.assign(window.App || {}, { refreshContext: function () { dropContext(); render(); }, dropContext: dropContext });
+
   function run() {
     queued = false;
     var my = ++token;
@@ -244,7 +277,7 @@
           mount(path === 'suporte' ? S.support(ctx, q) : S.legal(ctx, path.slice(6)), path === 'suporte' ? 'Suporte' : 'Documento');
         };
         if (!sess) return build(null);
-        return loadContext().then(function (c) { if (my !== token) return; build(c.me && c.mfaOk ? c : null); });
+        return getContext(sess).then(function (c) { if (my !== token) return; build(c.me && c.mfaOk ? c : null); });
       }
 
       /* Senha trocada: aviso depois da nova senha. */
@@ -271,7 +304,7 @@
       var found = matchRoute(path);
       if (['equipe', 'completar-cadastro', 'ativar-2fa'].indexOf(path) < 0 && !found) { location.hash = '#/inicio'; return; }
 
-      return loadContext().then(function (ctx) {
+      return getContext(sess).then(function (ctx) {
         if (my !== token) return;
         /* Entrou com Google ou Microsoft e ainda nao tem cadastro: so a tela de completar cadastro abre. */
         if (!ctx.me) {
@@ -302,7 +335,9 @@
         if ((rt.who === 'patient' && pro) || (rt.who === 'professional' && !pro)) { location.hash = '#/inicio'; return; }
         var node = rt.build(ctx, q, found.m);
         if (!node) { location.hash = '#/inicio'; return; }
-        return mount(node, typeof rt.title === 'function' ? rt.title(found.m) : rt.title);
+        var out = mount(node, typeof rt.title === 'function' ? rt.title(found.m) : rt.title);
+        if (window.Notices) Notices.check();
+        return out;
       });
     }).catch(function (e) {
       if (my !== token) return;
@@ -318,6 +353,7 @@
   window.addEventListener('hashchange', render);
 
   API.onAuth(function (ev) {
+    if (ev !== 'TOKEN_REFRESHED') dropContext();   /* entrou, saiu, confirmou o código: busca de novo */
     if (ev === 'SIGNED_OUT') { wasAuthed = false; Idle.stop(); if (window.Assistant) Assistant.reset(); if (window.Recorder) Recorder.reset(); render(); }
     else if (ev === 'PASSWORD_RECOVERY') { if (location.hash === '#/redefinir-senha') render(); else location.hash = '#/redefinir-senha'; }
     else if (ev === 'SIGNED_IN') { if (!wasAuthed) render(); }   /* o Supabase repete SIGNED_IN ao voltar para a aba: nao redesenhar, senao apaga o que a pessoa digitou */

@@ -6,7 +6,7 @@
   'use strict';
   var h = UI.h;
   /* 15/12: a cada versão nova do app os guias aparecem de novo (uma vez). No APK vale a versão instalada; no site, GUIA_VERSAO. */
-  var GUIA_VERSAO = '2.9.0';
+  var GUIA_VERSAO = '2.9.1';
   function pfx() { var v = ''; try { v = (window.Native && Native.version && Native.version()) || ''; } catch (e) { /* ignore */ } return 'senso-guia-' + (v || GUIA_VERSAO) + '-'; }
 
   /* [icone, titulo, texto] por tela. Textos curtos, so o que a tela faz. */

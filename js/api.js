@@ -45,6 +45,7 @@
     signUp: function (role, d) {
       var meta = { role: role, full_name: d.fullName, doc_version: cfg.docVersion, accept_terms: true, accept_privacy: true };
       if (d.phone) meta.phone = d.phone;
+      if (d.cpf) meta.cpf = String(d.cpf).replace(/\D/g, '');
       if (role === 'professional') { meta.crp_region = d.crpRegion; meta.crp_number = d.crpNumber; meta.accept_dpa = true; }
       else {
         meta.birth_date = d.birthDate; meta.accept_health_data = true;
@@ -53,7 +54,18 @@
         if (d.inviteCode) { meta.invite_code = d.inviteCode; meta.accept_link = !!d.acceptLink; }
       }
       return sb.auth.signUp({ email: d.email.trim(), password: d.password, options: { data: meta, emailRedirectTo: redirect() } })
-        .then(function (r) { if (r.error) throw wrap(r.error); return { needsConfirmation: !(r.data && r.data.session) }; });
+        .then(function (r) {
+          if (r.error) throw wrap(r.error);
+          /* E-mail ja cadastrado: o Supabase devolve um usuario sem identidades e nao manda e-mail. */
+          var u = r.data && r.data.user;
+          if (u && Array.isArray(u.identities) && !u.identities.length) { var e = new Error('email_taken'); e.code = 'email_taken'; throw e; }
+          return { needsConfirmation: !(r.data && r.data.session) };
+        });
+    },
+    /* Antes de criar a conta: o e-mail ou o celular ja estao em uso? */
+    signupTaken: function (email, phone, cpf) {
+      return sb.rpc('signup_taken', { p_email: String(email || '').trim(), p_phone: String(phone || ''), p_cpf: String(cpf || '') })
+        .then(function (r) { if (r.error) throw wrap(r.error); return r.data || {}; });
     },
     resendConfirmation: function (email) { return sb.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: redirect() } }).then(ok); },
     signIn: function (email, password, keepSession) {
@@ -192,10 +204,13 @@
     policy: function () { return sb.rpc('my_auth_policy').then(ok); },
     /* última versão do APK (aviso de atualização). Vem do servidor porque o app só fala com ele. */
     appVersion: function () { return sb.rpc('app_version').then(ok); },
+    /* Codigo pelo WhatsApp ligado no servidor? (chave "wa_codigo" no aviso de versao; fica desligado ate a Meta aprovar o modelo) */
+    waOtpOn: function () { return sb.rpc('app_version').then(function (r) { return !!(r.data && r.data.wa_codigo === true); }, function () { return false; }); },
     /* Completa o cadastro de quem entrou com Google ou Microsoft. As mesmas regras do cadastro por e-mail valem no banco. */
     completeSignup: function (role, d) {
       var data = { role: role, full_name: d.fullName, doc_version: cfg.docVersion, accept_terms: true, accept_privacy: true };
       if (d.phone) data.phone = d.phone;
+      if (d.cpf) data.cpf = String(d.cpf).replace(/\D/g, '');
       if (role === 'professional') { data.crp_region = d.crpRegion; data.crp_number = d.crpNumber; data.accept_dpa = true; }
       else {
         data.birth_date = d.birthDate; data.accept_health_data = true;
@@ -209,12 +224,34 @@
       });
     },
 
+    /* Codigos pelo WhatsApp (funcao wa-otp): confirmar a conta sem login; ligar e usar a segunda etapa com login. */
+    waOtp: (function () {
+      function call(body) {
+        return sb.functions.invoke('wa-otp', { body: body }).then(function (r) {
+          if (!r.error) { if (r.data && r.data.error && !r.data.ok) { var e = new Error(r.data.error); e.code = r.data.error; throw e; } return r.data || {}; }
+          var ctx = r.error.context;
+          var read = ctx && typeof ctx.json === 'function' ? ctx.json().then(function (b) { return (b && b.error) || 'internal'; }, function () { return 'internal'; }) : Promise.resolve('network');
+          return read.then(function (code) { var e = new Error(code); e.code = code; throw e; });
+        });
+      }
+      return {
+        confirmSend: function (email) { return call({ action: 'confirm_send', email: String(email || '').trim() }); },
+        confirmVerify: function (email, code) { return call({ action: 'confirm_verify', email: String(email || '').trim(), code: String(code || '') }); },
+        send: function (purpose) { return call({ action: 'send', purpose: purpose }); },
+        verify: function (purpose, code) { return call({ action: 'verify', purpose: purpose, code: String(code || '') }); },
+        disable: function () { return sb.rpc('wa_mfa_disable').then(ok); }
+      };
+    })(),
+
     mfa: {
+      /* Segunda etapa: app autenticador (Supabase, aal2) ou WhatsApp (15/12: sessao conferida pelo codigo, my_wa_mfa). */
       status: function () {
-        return Promise.all([sb.auth.mfa.listFactors(), sb.auth.mfa.getAuthenticatorAssuranceLevel()]).then(function (r) {
+        return Promise.all([sb.auth.mfa.listFactors(), sb.auth.mfa.getAuthenticatorAssuranceLevel(),
+          sb.rpc('my_wa_mfa').then(function (r) { return r.error ? {} : (r.data || {}); }, function () { return {}; })]).then(function (r) {
           var f = (r[0].data && r[0].data.totp || []).filter(function (x) { return x.status === 'verified'; })[0];
-          var aal = r[1].data || {};
-          return { enrolled: !!f, verified: aal.currentLevel === 'aal2', factorId: f ? f.id : null };
+          var aal = r[1].data || {}, w = r[2] || {};
+          return { enrolled: !!f || !!w.enabled, verified: aal.currentLevel === 'aal2' || !!w.session_ok, factorId: f ? f.id : null,
+            totp: !!f, wa: !!w.enabled, waEnd: w.phone_end || '', hasPhone: !!w.has_phone };
         });
       },
       enroll: function () {
@@ -237,7 +274,16 @@
     },
 
     /* Equipe (so contas de admin; o banco exige 2 fatores em toda funcao admin_*) */
+    /* Avisos da equipe que eu ainda nao vi (servidor decide o publico). */
+    notices: {
+      pending: function () { return sb.rpc('announcements_pending').then(ok).then(function (d) { return Array.isArray(d) ? d : []; }); },
+      seen: function (id) { return sb.rpc('announcement_seen', { p_id: id }).then(ok); }
+    },
     admin: {
+      notices: function () { return sb.rpc('admin_announcements').then(ok).then(function (d) { return Array.isArray(d) ? d : []; }); },
+      noticeSave: function (id, title, body, audience) { return sb.rpc('admin_announcement_save', { p_id: id || null, p_title: title, p_body: body, p_audience: audience }).then(ok); },
+      noticeActive: function (id, on) { return sb.rpc('admin_announcement_active', { p_id: id, p_active: !!on }).then(ok); },
+      noticeDelete: function (id) { return sb.rpc('admin_announcement_delete', { p_id: id }).then(ok); },
       /* status: 'pending', 'verified', 'suspended', 'rejected' ou 'all' (todas as situacoes). plan: 'free', 'pro', 'pro_ai' ou vazio (todos). */
       professionals: function (status, plan) {
         return sb.rpc('admin_list_pending', { p_status: status === 'all' ? null : (status || 'pending'), p_plan: plan || null }).then(ok);

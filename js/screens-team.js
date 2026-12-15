@@ -205,6 +205,64 @@
   }
 
   /* Aba Equipe: o dono ve todos e adiciona ou tira moderador (no maximo 2); o moderador so ve. */
+  /* Avisos (15/12): a janela ja esta no app, o texto vem daqui. Ligado, cada pessoa do publico escolhido ve uma vez ao abrir o app ou o site.
+     So o dono escreve, liga e apaga; o moderador so ve a lista. */
+  var AUDIENCE = [['all', 'Todos'], ['patient', 'Pacientes'], ['professional', 'Psicólogos']];
+  var AUD_LABEL = { all: 'Todos', patient: 'Pacientes', professional: 'Psicólogos' };
+  function noticeSheet(n, done) {
+    n = n || {};
+    var title = UI.field({ label: 'Título', maxlength: 80, value: n.title || '', required: true });
+    var body = UI.field({ label: 'Mensagem', type: 'textarea', rows: 5, maxlength: 1000, value: n.body || '', required: true });
+    var aud = UI.segmented({ label: 'Quem vê', value: n.audience || 'all', options: AUDIENCE });
+    var save = UI.button(n.id ? 'Salvar' : 'Criar aviso', { type: 'submit' });
+    var s = UI.sheet({ title: n.id ? 'Editar aviso' : 'Novo aviso', content: [h('form', { novalidate: true, onsubmit: function (ev) {
+      ev.preventDefault();
+      if (title.value().trim().length < 2) { title.setError('Escreva um título.'); title.input.focus(); return; }
+      if (body.value().trim().length < 2) { body.setError('Escreva a mensagem.'); body.input.focus(); return; }
+      UI.busy(save, true);
+      API.admin.noticeSave(n.id || null, title.value(), body.value(), aud.get()).then(function () {
+        s.close('ok'); UI.toast(n.id ? 'Aviso salvo.' : 'Aviso criado. Ligue quando quiser mostrar.', 'circle-check'); done();
+      }).catch(function (e) { UI.busy(save, false); Diag.error('equipe', e); UI.toast(errText(e), 'circle-alert'); });
+    } }, title.el, body.el, h('div', { class: 'field' }, h('div', { class: 'lbl' }, 'Quem vê'), aud.el),
+      n.id ? h('p', { class: 'small muted' }, 'Quem já viu não vê de novo.') : null, save)] });
+  }
+
+  function noticesPanel(holder, owner, isCurrent) {
+    function draw() {
+      API.admin.notices().then(function (list) {
+        if (!isCurrent()) return;
+        clear(holder);
+        holder.appendChild(h('p', { class: 'small muted' }, 'Ligado, o aviso aparece uma vez para cada pessoa do público escolhido, na próxima vez que ela abrir o app ou o site.'));
+        if (owner) holder.appendChild(h('div', { class: 'mb16' }, UI.button('Novo aviso', { icon: 'plus', auto: true, onclick: function () { noticeSheet(null, draw); } })));
+        if (!list.length) { holder.appendChild(h('div', { class: 'empty' }, h('span', { class: 'ico-box' }, UI.svg('bell', 28)), h('h2', null, 'Nenhum aviso'), h('p', null, owner ? 'Crie um aviso para mostrar a todos, só pacientes ou só psicólogos.' : 'A equipe ainda não criou avisos.'))); return; }
+        list.forEach(function (n) {
+          var sw = UI.toggle({ value: !!n.active, label: 'Mostrar o aviso ' + n.title, onChange: function (want) {
+            var go = want ? UI.confirmBox({ title: 'Mostrar este aviso?', text: 'Vai aparecer para ' + (n.audience === 'all' ? 'todos' : (n.audience === 'patient' ? 'os pacientes' : 'os psicólogos')) + ' na próxima vez que abrirem o Senso.', ok: 'Mostrar' }) : Promise.resolve(true);
+            return go.then(function (yes) {
+              if (!yes) throw new Error('cancelado');
+              return API.admin.noticeActive(n.id, want).then(function () { UI.toast(want ? 'Aviso ligado.' : 'Aviso desligado.', 'circle-check'); draw(); },
+                function (e) { Diag.error('equipe', e); UI.toast(errText(e), 'circle-alert'); throw e; });
+            });
+          } });
+          if (!owner) sw.el.disabled = true;
+          var actions = owner ? h('div', { class: 'row gap8 mt8' },
+            UI.button('Editar', { variant: 'ghost sm', auto: true, onclick: function () { noticeSheet(n, draw); } }),
+            UI.button('Apagar', { variant: 'ghost sm', auto: true, onclick: function () {
+              UI.confirmBox({ title: 'Apagar este aviso?', text: 'Não dá para desfazer.', ok: 'Apagar', danger: true }).then(function (yes) {
+                if (!yes) return;
+                API.admin.noticeDelete(n.id).then(function () { UI.toast('Aviso apagado.', 'circle-check'); draw(); })
+                  .catch(function (e) { Diag.error('equipe', e); UI.toast(errText(e), 'circle-alert'); });
+              });
+            } })) : null;
+          holder.appendChild(h('div', { class: 'card person notice-card' },
+            h('div', { class: 'head' }, h('div', { class: 'who' }, h('b', null, n.title), h('span', null, AUD_LABEL[n.audience] + ', ' + (n.active ? 'ligado' : 'desligado') + ', ' + n.seen + (n.seen === 1 ? ' pessoa viu' : ' pessoas viram'))), sw.el),
+            h('p', { class: 'small notice-text' }, n.body), actions));
+        });
+      }).catch(function (e) { if (!isCurrent()) return; Diag.error('equipe', e); clear(holder); holder.appendChild(UI.notice('bad', errText(e))); });
+    }
+    draw();
+  }
+
   function teamPanel(holder, owner, isCurrent) {
     API.admin.team().then(function (t) {
       if (!isCurrent()) return;
@@ -277,6 +335,7 @@
       if (tab !== 'pro') clear(countsHolder);
       if (tab === 'seg') { securityPanel(my); return; }
       if (tab === 'team') { teamPanel(holder, owner, function () { return my === seq; }); return; }
+      if (tab === 'avisos') { noticesPanel(holder, owner, function () { return my === seq; }); return; }
       var isPro = tab === 'pro';
       if (isPro) drawCounts();
       (isPro ? API.admin.professionals(filters.pro, filters.plan) : API.admin.tickets(filters.tix)).then(function (rows) {
@@ -364,7 +423,7 @@
 
     function drawFilter() {
       clear(filterHolder);
-      if (tab === 'seg' || tab === 'team') return;
+      if (tab === 'seg' || tab === 'team' || tab === 'avisos') return;
       var isPro = tab === 'pro';
       var f = UI.field({ label: isPro ? 'Mostrar' : 'Mostrar chamados', type: 'select', options: isPro ? PRO_FILTER : TICKET_FILTER });
       f.input.value = isPro ? filters.pro : filters.tix;
@@ -379,7 +438,7 @@
     }
 
     /* Seguranca (obrigatoriedade do 2FA) e so do dono; Equipe aparece para os dois (o moderador so ve). */
-    var tabs = [['pro', 'Psicólogos'], ['tix', 'Suporte']].concat(owner ? [['seg', 'Segurança']] : []).concat([['team', 'Equipe']]);
+    var tabs = [['pro', 'Psicólogos'], ['tix', 'Suporte']].concat(owner ? [['seg', 'Segurança']] : []).concat([['avisos', 'Avisos'], ['team', 'Equipe']]);
     var seg = UI.segmented({ label: 'Seção', value: tab, options: tabs, onChange: function (v) { tab = v; drawFilter(); load(); } });
     drawFilter(); load();
 
