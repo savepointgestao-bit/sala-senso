@@ -435,3 +435,14 @@ html[data-font="lg"] body { font-size: 17px; }
 .side-top .read-btn { margin-left: auto; }
 .upd-notes { margin: .25rem 0 .75rem; padding-left: 1.2rem; }
 .upd-check { display: block; margin: 1rem auto 0; }
+/* avaliação com estrelas e tags (15/12) */
+.review-form .rv-q { font-size: 1.15rem; font-weight: 700; text-align: center; margin: .25rem 0 .5rem; }
+.review-form .rv-stars { display: flex; justify-content: center; margin-bottom: .75rem; }
+.review-form .rv-stars .stars-row { flex-direction: column; align-items: center; gap: .25rem; }
+.rv-tags:empty { display: none; }
+.rv-q2 { font-weight: 650; margin: .25rem 0 .5rem; }
+.rv-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.rv-chip { border-color: var(--line2); color: var(--ink); font-weight: 560; }
+.review-form .rv-chip.on, .review-form .rv-chip.on:hover { background: var(--pri); border-color: var(--pri); color: var(--pri-ink); opacity: 1; }
+.review-form .rv-chip { transition: none; }
+.rv-tagbars .t { display: flex; justify-content: space-between; gap: .5rem; }

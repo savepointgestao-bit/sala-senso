@@ -268,7 +268,15 @@
     document.addEventListener('click', function (ev) { if (!isTime(ev.target)) return; ev.preventDefault(); timeSheet(ev.target); }, true);
   }
 
-  Object.assign(UI, { timeSheet: timeSheet, sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, waNumber: waNumber, waLink: waLink, copyText: copyText,
+  /* Avaliação da sessão com estrelas e tags (15/12). online: só aparece em consulta online. */
+  var REVIEW_TAGS = {
+    good: [['acolhimento', 'Acolhimento'], ['pontualidade', 'Pontualidade'], ['escuta', 'Escuta'], ['clareza', 'Clareza'], ['espaco_fala', 'Espaço de fala'],
+      ['ritmo', 'Ritmo'], ['conexao', 'Conexão'], ['audio_video', 'Qualidade de áudio e vídeo', 'online']],
+    bad: [['atraso', 'Atraso'], ['problema_audio_video', 'Problema de áudio/vídeo', 'online'], ['conexao_instavel', 'Conexão instável', 'online']]
+  };
+  function reviewTagName(k) { var all = REVIEW_TAGS.good.concat(REVIEW_TAGS.bad); for (var i = 0; i < all.length; i++) if (all[i][0] === k) return all[i][1]; return k; }
+
+  Object.assign(UI, { REVIEW_TAGS: REVIEW_TAGS, reviewTagName: reviewTagName, timeSheet: timeSheet, sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, waNumber: waNumber, waLink: waLink, copyText: copyText,
     tabs: tabs, empty: empty, pageHead: pageHead, loading: loading, errorText: errorText, digits: digits,
     dt: { parts: parts, dayOf: dayOf, hmOf: hmOf, today: todaySP, addDays: addDays, dow: dowOf, at: atSP, dayLabel: dayLabel, whenLabel: whenLabel, monthName: monthName, ageOn: ageOn, MONTHS: MONTHS, MON3: MON3, WEEK: WEEK, WEEK3: WEEK3 },
     money: money });

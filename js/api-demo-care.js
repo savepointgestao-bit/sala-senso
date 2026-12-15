@@ -864,7 +864,8 @@
         var asp = {};
         mine.forEach(function (x) { Object.keys(x.aspects || {}).forEach(function (k) { (asp[k] = asp[k] || []).push(x.aspects[k]); }); });
         var aspects = {}; Object.keys(asp).forEach(function (k) { if (asp[k].length >= 3) aspects[k] = { avg: avg(asp[k]), n: asp[k].length }; });
-        return { count: mine.length, hidden: false, avg: avg(mine.map(function (x) { return x.stars; })), distribution: dist, aspects: aspects,
+        var tags = {}; mine.forEach(function (x) { (x.tags || []).forEach(function (t) { tags[t] = (tags[t] || 0) + 1; }); });
+        return { count: mine.length, hidden: false, avg: avg(mine.map(function (x) { return x.stars; })), distribution: dist, aspects: aspects, tags: tags,
           by_month: Object.keys(months).sort().filter(function (k) { return months[k].length >= 3; }).map(function (k) { return { month: k, n: months[k].length, avg: avg(months[k]) }; }),
           comments: comments };
       });

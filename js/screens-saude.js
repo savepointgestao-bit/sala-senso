@@ -36,13 +36,20 @@
     if (!keys.length) return null;
     return Charts.bars(keys.map(function (k) { return { label: ASPECT_NAME[k], value: aspects[k].avg, sub: '(' + aspects[k].n + ')' }; }), { mood: true, label: 'Média de cada aspecto, de 1 a 5' });
   };
+  /* tags da avaliação (15/12): quantas vezes cada uma apareceu */
+  S.reviewTagBars = function (tags, group) {
+    var list = UI.REVIEW_TAGS[group].filter(function (t) { return (tags || {})[t[0]]; }).sort(function (x, y) { return tags[y[0]] - tags[x[0]]; });
+    if (!list.length) return null;
+    var mx = tags[list[0][0]];
+    return Charts.bars(list.map(function (t) { return { label: t[1], value: tags[t[0]] }; }), { max: mx, int: true, label: group === 'good' ? 'Pontos fortes: vezes que cada um foi marcado' : 'O que pode melhorar: vezes que cada um foi marcado' });
+  };
   function reviewsBox() {
     var box = h('div');
     if (!API.pro.reviews) return box;
     API.pro.reviews().then(function (r) {
       var head = h('div', { class: 'group-title' }, 'Avaliações dos pacientes');
       if (r.hidden) { box.appendChild(head); box.appendChild(h('a', { class: 'item', href: '#/avaliacoes' }, h('span', { class: 'ico-box' }, UI.svg('star', 20)), h('span', { class: 'grow t' }, r.count + ' de ' + r.needed + ' avaliações'), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)))); return; }
-      var bars = S.aspectBars(r.aspects);
+      var bars = S.reviewTagBars(r.tags, 'good') || S.aspectBars(r.aspects);
       box.appendChild(head);
       box.appendChild(h('a', { class: 'card review-sum', href: '#/avaliacoes' },
         h('div', { class: 'row-gap' }, h('b', { class: 'big' }, Charts.fmt1(r.avg) + ' / 5'), h('span', { class: 'muted' }, r.count + (r.count === 1 ? ' avaliação' : ' avaliações'))),

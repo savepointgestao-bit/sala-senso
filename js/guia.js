@@ -5,7 +5,9 @@
 (function () {
   'use strict';
   var h = UI.h;
-  var PREFIX = 'senso-guia-';
+  /* 15/12: a cada versão nova do app os guias aparecem de novo (uma vez). No APK vale a versão instalada; no site, GUIA_VERSAO. */
+  var GUIA_VERSAO = '2.9.0';
+  function pfx() { var v = ''; try { v = (window.Native && Native.version && Native.version()) || ''; } catch (e) { /* ignore */ } return 'senso-guia-' + (v || GUIA_VERSAO) + '-'; }
 
   /* [icone, titulo, texto] por tela. Textos curtos, so o que a tela faz. */
   var PAGES = {
@@ -14,20 +16,29 @@
       pacientes: { help: true, steps: [
         ['user-plus', 'Cadastre seus pacientes', 'Toque em "Novo paciente" ou mande o seu link de cadastro para a pessoa criar a própria conta.'],
         ['circle-check', 'Confira quem chegou', 'Quem se cadastra pelo seu link aparece aqui para você conferir os dados.']] },
-      ficha: { steps: [['file-text', 'A ficha do paciente', 'Dados, consultas, evoluções e documentos ficam reunidos aqui.']] },
+      ficha: { steps: [
+        ['file-text', 'A ficha do paciente', 'Dados, consultas, evoluções e documentos ficam reunidos aqui.'],
+        ['bell-ring', 'Lembrete pelo WhatsApp', 'Na ficha você liga ou desliga o lembrete da consulta só para este paciente.']] },
       agenda: { help: true, steps: [
-        ['calendar-days', 'Sua semana', 'Veja as consultas e toque num horário livre para marcar.'],
+        ['calendar-days', 'Sua agenda', 'Veja por dia, semana ou mês. Toque num horário livre para marcar uma consulta.'],
+        ['calendar-plus', 'Vários horários de uma vez', 'Segure e arraste para escolher um trecho: marque uma consulta nele ou feche o horário. Use dois dedos para aproximar.'],
+        ['calendar-x', 'Férias e folgas', 'No Mês, segure e arraste pelos dias ou toque em "Fechar dias" para fechar férias, recesso ou feriado.'],
         ['inbox', 'Pedidos', 'Os pedidos dos pacientes chegam em Pedidos para você aprovar, recusar ou sugerir outro horário.'],
-        ['clock', 'Horários', 'Em Horários você define quando atende e o valor da consulta.']] },
+        ['clock', 'Horários', 'Em Horários você define quando atende, o valor e as regras dos pedidos.']] },
       financeiro: { help: true, steps: [
         ['wallet', 'Recebido e a receber', 'Acompanhe o que já entrou e o que falta receber das sessões.'],
+        ['calendar-check', 'Histórico de sessões', 'Ao registrar um pagamento, informe a data da sessão. Pode ser uma data antiga.'],
         ['receipt', 'Recibos e despesas', 'Emita recibos e anote as despesas do consultório.']] },
       saude: { steps: [['heart-pulse', 'Sua saúde no Senso', 'Uma nota de 0 a 100 que junta o consultório e a sua carga de trabalho, com o que pede atenção.']] }
     },
     patient: {
       inicio: { steps: [['house', 'Bem-vindo(a) ao Senso', 'Aqui ficam sua próxima consulta e os atalhos para o diário e o seu psicólogo(a).']] },
-      diario: { steps: [['notebook-pen', 'Seu diário', 'Anote como foi o seu dia e o seu humor, quando quiser.']] },
-      consultas: { steps: [['calendar-days', 'Suas consultas', 'Peça horários, confirme presença e acompanhe suas consultas aqui.']] }
+      diario: { steps: [
+        ['notebook-pen', 'Seu diário', 'Anote como foi o seu dia e o seu humor, quando quiser.'],
+        ['message-circle', 'Registre pelo assistente', 'Ao abrir o Diário, o assistente pergunta como você está. Toque na fala dele para registrar.']] },
+      consultas: { steps: [
+        ['calendar-days', 'Suas consultas', 'Peça horários, confirme presença e acompanhe suas consultas aqui.'],
+        ['star', 'Avalie a sessão', 'Depois da consulta, dê de 1 a 5 estrelas e marque o que foi bom ou o que pode melhorar. É anônimo.']] }
     }
   };
   function keyOf(path) {
@@ -63,7 +74,7 @@
     }
     function close(skipSeen) {
       if (closed) return; closed = true; openNow = null;
-      if (skipSeen !== true) store(PREFIX + role + '-' + key);
+      if (skipSeen !== true) store(pfx() + role + '-' + key);
       document.removeEventListener('keydown', onKey, true);
       window.removeEventListener('hashchange', onNav);
       if (ov.parentNode) ov.parentNode.removeChild(ov);
@@ -103,12 +114,12 @@
     if (page.help && head && !head.querySelector('.gd-q')) {
       head.insertBefore(h('button', { type: 'button', class: 'gd-q', 'aria-label': 'Como funciona esta tela', onclick: function () { show(role, key, page.steps); } }, UI.svg('circle-help', 20)), head.firstChild);
     }
-    if (window.__SENSO_NO_TIPS || read(PREFIX + role + '-' + key) === '1') return;
+    if (window.__SENSO_NO_TIPS || read(pfx() + role + '-' + key) === '1') return;
     setTimeout(function () {
       if (document.querySelector('.overlay, .jt-ov') || keyOf((location.hash || '').replace(/^#\//, '').split('?')[0]) !== key) return;
       show(role, key, page.steps);
     }, 500);
   }
 
-  window.Guia = { route: route, show: function (role, key) { var p = (PAGES[role] || {})[key]; if (p) show(role, key, p.steps); }, _prefix: PREFIX };
+  window.Guia = { route: route, show: function (role, key) { var p = (PAGES[role] || {})[key]; if (p) show(role, key, p.steps); }, get _prefix() { return pfx(); } };
 })();

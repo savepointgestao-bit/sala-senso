@@ -878,3 +878,7 @@ a.cta-card.lab-cta { color: inherit; text-decoration: none; }
 .gcal-dia .gcal-ev { padding: .3rem .55rem; gap: 2px; justify-content: flex-start; }
 .gcal-dia .gcal-ev .n { font-size: .9rem; }
 .gcal-dia .gcal-ev .m { font-size: .78rem; }
+/* mês: fechar dias arrastando (15/12) */
+.gmon-tools { gap: .5rem; align-items: center; margin-bottom: .5rem; flex-wrap: wrap; }
+.gmon { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.gmon-day.sel { background: var(--warn-soft, #fdf0d5); outline: 2px solid var(--warn, #b7791f); outline-offset: -2px; }

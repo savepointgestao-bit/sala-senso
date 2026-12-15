@@ -514,16 +514,55 @@
         s2.close('go');
         S.newAppointmentSheet({ day: day, time: hm(a), duration: Math.min(240, b - a), onDone: reload, onClose: bye });
       } });
-      var cl = UI.button('Fechar esse horário', { variant: 'ghost', icon: 'calendar-x', onclick: function () {
+      var endIso = b >= 24 * 60 ? iso(T.addDays(day, 1), '00:00') : iso(day, hm(b));
+      var past = Date.parse(endIso) <= Date.now();
+      var cl = UI.button('Fechar esse horário', { variant: 'ghost', icon: 'calendar-x', disabled: past, onclick: function () {
+        if (past) return;
         UI.busy(cl, true);
-        API.agenda.blockAdd(iso(day, hm(a)), b >= 24 * 60 ? iso(T.addDays(day, 1), '00:00') : iso(day, hm(b)), '').then(function (r) {
+        /* começo que já passou: fecha de agora em diante */
+        var startIso = iso(day, hm(a)); if (Date.parse(startIso) < Date.now()) startIso = new Date().toISOString();
+        API.agenda.blockAdd(startIso, endIso, '').then(function (r) {
           s2.close('done'); bye();
           UI.toast(r && r.conflicts ? 'Horário fechado. Atenção: ' + r.conflicts + (r.conflicts === 1 ? ' consulta já marcada' : ' consultas já marcadas') + ' nesse trecho.' : 'Horário fechado. Os pacientes não veem esse trecho.', 'circle-check');
           reload();
         }).catch(function (er) { UI.busy(cl, false); Diag.error('fechar-arrastando', er); UI.toast(UI.errorText(er, 'Não foi possível fechar agora.')); });
       } });
       s2 = UI.sheet({ title: 'O que fazer nesse horário?', small: true, onClose: function (r) { if (r !== 'go') bye(); },
-        content: [h('p', { class: 'lead' }, txt), h('div', { class: 'dialog-actions' }, mk, cl)] });
+        content: [h('p', { class: 'lead' }, txt), past ? h('p', { class: 'small muted' }, 'Esse horário já passou, então não dá para fechar.') : null, h('div', { class: 'dialog-actions' }, mk, cl)] });
+    }
+
+    /* fechar dias inteiros: férias, recesso, feriado (15/12). Vem do mês: botão ou segurar e arrastar pelos dias. */
+    function closeDaysSheet(d0, d1, marks) {
+      if (d1 < d0) { var tmp = d0; d0 = d1; d1 = tmp; }
+      if (d0 < T.today()) d0 = T.today();
+      if (d1 < d0) d1 = d0;
+      var from = UI.field({ label: 'Do dia', type: 'date', required: true, min: T.today(), value: d0 });
+      var to = UI.field({ label: 'Até o dia', type: 'date', required: true, min: T.today(), value: d1 });
+      var why = 'Férias', other = UI.field({ label: 'Qual o motivo?', optional: true, maxlength: 120, placeholder: 'Ex.: congresso' });
+      other.el.classList.add('hide');
+      var chips = UI.segmented({ label: 'Motivo', value: why, options: [['Férias', 'Férias'], ['Recesso', 'Recesso'], ['Feriado', 'Feriado'], ['outro', 'Outro']],
+        onChange: function (v) { why = v; other.el.classList.toggle('hide', v !== 'outro'); if (v === 'outro') other.input.focus(); } });
+      var s3;
+      function bye() { (marks || []).forEach(function (m) { m.classList.remove('sel'); }); }
+      var go = UI.button('Fechar esses dias', { icon: 'calendar-x', onclick: function () {
+        from.clearError(); to.clearError();
+        var a0 = from.value(), a1 = to.value() || a0, bads = [];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(a0) || a0 < T.today()) { from.setError('Escolha um dia de hoje em diante.'); bads.push(from.input); }
+        else if (a1 < a0) { to.setError('O último dia vem depois do primeiro.'); bads.push(to.input); }
+        else if (T.addDays(a0, 119) < a1) { to.setError('Feche até 120 dias de cada vez.'); bads.push(to.input); }
+        if (bads.length) { bads[0].focus(); return; }
+        var startIso = a0 === T.today() ? new Date().toISOString() : iso(a0, '00:00');
+        UI.busy(go, true);
+        API.agenda.blockAdd(startIso, iso(T.addDays(a1, 1), '00:00'), why === 'outro' ? other.value().trim() : why).then(function (r) {
+          s3.close('done');
+          var n = Math.round((Date.parse(iso(a1, '12:00')) - Date.parse(iso(a0, '12:00'))) / 864e5) + 1;
+          UI.toast((n === 1 ? 'Dia fechado.' : n + ' dias fechados.') + (r && r.conflicts ? ' Atenção: ' + r.conflicts + (r.conflicts === 1 ? ' consulta já marcada' : ' consultas já marcadas') + ' nesses dias.' : ' Os pacientes não veem esses dias.'), 'circle-check');
+          reload();
+        }).catch(function (er) { UI.busy(go, false); Diag.error('fechar-dias', er); UI.toast(UI.errorText(er, 'Não foi possível fechar agora.')); });
+      } });
+      s3 = UI.sheet({ title: 'Fechar dias', small: true, onClose: bye,
+        content: [h('p', { class: 'small muted' }, 'Nesses dias você não atende e os pacientes não conseguem pedir horário.'), h('div', { class: 'grid2' }, from.el, to.el), chips.el, other.el,
+          h('div', { class: 'dialog-actions' }, go)] });
     }
 
     function draw() {
@@ -562,6 +601,8 @@
             if (cell) cell.classList.add('picked');
             setTimeout(function () { cur = d; view = 'dia'; seg.set('dia'); draw(); }, cell ? 160 : 0);
           }
+          body.appendChild(h('div', { class: 'row gmon-tools' }, h('p', { class: 'small muted grow mb0' }, 'Segure e arraste pelos dias para fechar (férias, recesso).'),
+            UI.button('Fechar dias', { variant: 'ghost', auto: true, icon: 'calendar-x', onclick: function () { closeDaysSheet(T.today(), T.today()); } })));
           body.appendChild(h('div', { class: 'gmon-heads', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4, 5, 6].map(function (i) { return h('span', null, T.WEEK3[i]); })));
           var grid = h('div', { class: 'gmon', role: 'grid', 'aria-label': titleTxt.textContent });
           perDay.forEach(function (p) {
@@ -570,7 +611,8 @@
             var closedAll = p.blocks.some(function (x) { return x.e - x.s >= 24 * 60; });
             var cell = h('button', { type: 'button', class: 'gmon-day' + (out ? ' out' : '') + (isT ? ' today' : '') + (closedAll ? ' closed' : ''), role: 'gridcell',
               'aria-label': T.dayLabel(p.day) + (its.length ? ', ' + its.length + (its.length === 1 ? ' consulta' : ' consultas') : '') + (closedAll ? ', fechado' : ''),
-              onclick: function (ev) { openDay(p.day, ev.currentTarget); } },
+              'data-day': p.day,
+              onclick: function (ev) { if (grid.dataset.skipClick) return; openDay(p.day, ev.currentTarget); } },
               h('span', { class: 'dn' }, String(+p.day.slice(8, 10))),
               its.slice(0, 3).map(function (it) {
                 return tint(h('span', { class: 'gmon-ev ev-' + it.a.status }, UI.firstName(it.a.full_name)), it.a);
@@ -578,6 +620,53 @@
               its.length > 3 ? h('span', { class: 'gmon-more' }, '+' + (its.length - 3)) : null);
             grid.appendChild(cell);
           });
+          /* segurar (no celular) ou apertar e arrastar (computador) pelos dias: fecha o trecho (15/12) */
+          var msel = null;
+          function cellAt(x, y) { var el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.gmon-day[data-day]') : null; }
+          function paintM() {
+            var a = msel.a < msel.b ? msel.a : msel.b, b = msel.a < msel.b ? msel.b : msel.a;
+            msel.marks = [];
+            Array.prototype.forEach.call(grid.querySelectorAll('.gmon-day[data-day]'), function (c) {
+              var on = c.dataset.day >= a && c.dataset.day <= b; c.classList.toggle('sel', on); if (on) msel.marks.push(c);
+            });
+          }
+          grid.addEventListener('pointerdown', function (e) {
+            var c = e.target.closest && e.target.closest('.gmon-day[data-day]');
+            if (!c || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            var mouse = e.pointerType === 'mouse';
+            msel = { a: c.dataset.day, b: c.dataset.day, on: false, id: e.pointerId, x0: e.clientX, y0: e.clientY, timer: null, marks: [] };
+            msel.start = function () {
+              if (!msel) return;
+              msel.on = true; dragging = true; paintM();
+              try { grid.setPointerCapture(msel.id); } catch (er) { /* ignore */ }
+              if (!mouse && navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* ignore */ } }
+            };
+            if (!mouse) msel.timer = setTimeout(msel.start, 350);
+          });
+          grid.addEventListener('pointermove', function (e) {
+            if (!msel || e.pointerId !== msel.id) return;
+            if (!msel.on) {
+              if (Math.abs(e.clientX - msel.x0) + Math.abs(e.clientY - msel.y0) > 10) {
+                if (e.pointerType === 'mouse') msel.start(); else { clearTimeout(msel.timer); msel = null; return; }
+              } else return;
+            }
+            var c = cellAt(e.clientX, e.clientY);
+            if (c && c.dataset.day !== msel.b) { msel.b = c.dataset.day; paintM(); }
+          });
+          function endM(e, cancel) {
+            if (!msel || (e && e.pointerId !== msel.id)) return;
+            clearTimeout(msel.timer);
+            var was = msel; msel = null;
+            setTimeout(function () { dragging = false; }, 0);
+            if (!was.on) return;
+            grid.dataset.skipClick = '1'; setTimeout(function () { delete grid.dataset.skipClick; }, 400);
+            if (cancel) { was.marks.forEach(function (m) { m.classList.remove('sel'); }); return; }
+            closeDaysSheet(was.a, was.b, was.marks);
+          }
+          grid.addEventListener('pointerup', function (e) { endM(e); });
+          grid.addEventListener('pointercancel', function (e) { endM(e, true); });
+          grid.addEventListener('contextmenu', function (e) { if (msel || dragging) e.preventDefault(); });
+          grid.addEventListener('touchmove', function (e) { if (dragging) e.preventDefault(); }, { passive: false });
           body.appendChild(grid);
           return;
         }
@@ -917,7 +1006,10 @@
       holder.appendChild(h('div', { class: 'stat-row' }, h('div', { class: 'stat' }, h('b', null, Charts.fmt1(r.avg) + ' / 5'), h('span', null, 'média geral')), h('div', { class: 'stat' }, h('b', null, String(r.count)), h('span', null, r.count === 1 ? 'avaliação' : 'avaliações'))));
       holder.appendChild(h('div', { class: 'card' }, h('div', { class: 'row-gap' }, st.el, h('b', null, Charts.fmt1(r.avg))), h('h2', { class: 'mt16' }, 'Como ficaram as notas'),
         Charts.bars([5, 4, 3, 2, 1].map(function (s) { return { label: s + (s === 1 ? ' estrela' : ' estrelas'), value: (r.distribution || {})[s] || 0 }; }), { max: Math.max(1, r.count), int: true, label: 'Quantidade de avaliações por nota' })));
-      var ab = S.aspectBars ? S.aspectBars(r.aspects) : null;
+      var good = S.reviewTagBars ? S.reviewTagBars(r.tags, 'good') : null, bad = S.reviewTagBars ? S.reviewTagBars(r.tags, 'bad') : null;
+      if (good) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Seus pontos fortes'), h('p', { class: 'small muted' }, 'O que os pacientes mais valorizam, pelas avaliações de 4 e 5 estrelas.'), good));
+      if (bad) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'O que pode melhorar'), h('p', { class: 'small muted' }, 'Marcado nas avaliações de 1 a 3 estrelas.'), bad));
+      var ab = !good && !bad && S.aspectBars ? S.aspectBars(r.aspects) : null;
       if (ab) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Por aspecto'), ab));
       if (r.by_month && r.by_month.length) {
         holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Média por mês'),

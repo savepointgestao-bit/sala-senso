@@ -53,6 +53,11 @@
     try { if (typeof A.secureDel === 'function') A.secureDel(KEY); else localStorage.removeItem(LSKEY); } catch (e) { /* ignore */ }
   }
   cfg = readCfg();
+  /* 15/12 (pedido do Luis): sem pedir digital de novo por 4 horas desde o último uso. Vira o padrão uma vez; dá para mudar em Segurança. */
+  var GRACE = 14400, SEEN_KEY = 'senso-lock-uso';
+  if (cfg && !cfg.g4) { cfg.away = GRACE; cfg.g4 = 1; save(); }
+  function markSeen() { try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch (e) { /* ignore */ } }
+  function seenAgo() { var t = 0; try { t = +localStorage.getItem(SEEN_KEY) || 0; } catch (e) { /* ignore */ } return t ? (Date.now() - t) / 1000 : Infinity; }
 
   /* ---------------------------------------------------------------- hash (PBKDF2 com SHA-256) */
   function rnd(n) { var b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
@@ -359,7 +364,7 @@
     var salt = toHex(rnd(16));
     return hashSecret(pin, salt).then(function (hx) {
       var old = cfg || {};
-      cfg = { v: 1, kind: kind || 'pin', salt: salt, hash: hx, len: pin.length, rec: keepRec ? (old.rec || null) : null, bio: !!old.bio, away: old.away || 0, lock: null, rf: null, nm: who.nm || old.nm || '' };
+      cfg = { v: 1, g4: 1, kind: kind || 'pin', salt: salt, hash: hx, len: pin.length, rec: keepRec ? (old.rec || null) : null, bio: !!old.bio, away: old.away != null && old.g4 ? old.away : GRACE, lock: null, rf: null, nm: who.nm || old.nm || '' };
       if (!save()) { cfg = old.hash ? old : null; throw new Error('save'); }
     });
   }
@@ -413,7 +418,7 @@
     ov = null; box = null;
     setInert(false);
     document.body.classList.remove('is-locked');
-    lastTouch = Date.now(); leftAt = 0;
+    lastTouch = Date.now(); leftAt = 0; markSeen();
     try { if (prevFocus && prevFocus.focus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     prevFocus = null;
   }
@@ -609,7 +614,7 @@
   /* ---------------------------------------------------------------- ciclo de vida e inatividade */
   function onPause() {
     if (!cfg || locked) return;
-    leftAt = Date.now();
+    leftAt = Date.now(); markSeen();
     heldPause = Date.now() < holdUntil;
     if (!heldPause && (cfg.away || 0) === 0) lock('quiet');      /* ao sair: ja volta travado, sem piscar o conteudo */
   }
@@ -622,8 +627,12 @@
     if (!skip && away >= (cfg.away || 0) && away > 0) { lock('resume'); return; }
     lastTouch = Date.now();
   }
+  var seenSaved = 0;
   ['pointerdown', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(function (n) {
-    document.addEventListener(n, function () { lastTouch = Date.now(); }, { capture: true, passive: true });
+    document.addEventListener(n, function () {
+      lastTouch = Date.now();
+      if (!locked && lastTouch - seenSaved > 30000) { seenSaved = lastTouch; markSeen(); }   /* último uso, para não pedir de novo ao reabrir */
+    }, { capture: true, passive: true });
   });
   setInterval(function () {
     if (!cfg || locked || Date.now() < holdUntil) return;
@@ -693,7 +702,7 @@
         }
 
         kids.push(h('div', { class: 'group-title' }, 'Bloquear automaticamente'));
-        var seg = UI.segmented({ label: 'Bloquear automaticamente', value: cfg.away || 0, options: [[0, 'Ao sair'], [60, '1 min'], [300, '5 min'], [900, '15 min']], onChange: function (v) { cfg.away = v; save(); } });
+        var seg = UI.segmented({ label: 'Bloquear automaticamente', value: cfg.away || 0, options: [[0, 'Ao sair'], [300, '5 min'], [900, '15 min'], [3600, '1 h'], [14400, '4 h']], onChange: function (v) { cfg.away = v; save(); } });
         kids.push(seg.el);
       }
 
@@ -751,5 +760,6 @@
   var PRINTS_LIBERADOS = !!(window.PSI_CONFIG && window.PSI_CONFIG.printsLiberados);
   if (PRINTS_LIBERADOS) call('setSecure', false);
 
-  if (cfg) lock('start');
+  /* abrir de novo dentro do prazo (4 h por padrão) desde o último uso: não pede digital (15/12) */
+  if (cfg) { if ((cfg.away || 0) > 0 && seenAgo() < cfg.away) { lastTouch = Date.now(); markSeen(); } else lock('start'); }
 })();

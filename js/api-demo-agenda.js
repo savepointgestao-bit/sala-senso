@@ -627,6 +627,25 @@
     });
   };
 
+  /* estrelas e tags (submit_session_review, 15/12) */
+  booking.reviewSession = function (id, stars, tags, comment) {
+    var u = patient();
+    return tick(null).then(function () {
+      if (!(stars >= 1 && stars <= 5) || stars % 1 !== 0) throw pgErr('invalid_stars');
+      var a = mineOfPatient(u).filter(function (x) { return x.id === id; })[0];
+      if (!a) throw pgErr('appointment_not_found');
+      if (!(a.status === 'done' || (a.status === 'scheduled' && a.startsAt + a.duration * MIN < Date.now()))) throw pgErr('too_early');
+      if (S.receipts[a.id]) throw pgErr('already_reviewed');
+      var ok = (stars >= 4 ? UI.REVIEW_TAGS.good : UI.REVIEW_TAGS.bad).filter(function (t) { return !t[2] || a.mode === 'online'; }).map(function (t) { return t[0]; });
+      var tg = [];
+      (tags || []).forEach(function (t) { if (ok.indexOf(t) < 0) throw pgErr('invalid_data'); if (tg.indexOf(t) < 0) tg.push(t); });
+      var c = String(comment || '').trim().slice(0, 1000) || null;
+      S.receipts[a.id] = u.id;
+      S.reviews.push({ proId: a.proId, stars: stars, liked: stars >= 4 ? c : null, suggestion: stars < 4 ? c : null, month: dayOf(Date.now()).slice(0, 7) + '-01', aspects: null, tags: tg.length ? tg : null });
+      return true;
+    });
+  };
+
   /* ---------------------------------------------------------------- exemplos do modo demonstracao */
   function nextWorkday(from, skip) {
     var d = addDays(from, skip);

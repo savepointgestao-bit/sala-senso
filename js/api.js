@@ -512,6 +512,10 @@
       checkin: function (id, mood, note) { return sb.rpc('patient_checkin', { p_appointment: id, p_mood: mood, p_note: note || null }).then(ok).then(function () { return true; }); },
       claimPayment: function (id, data, mime) { return sb.rpc('patient_payment_claim', { p_appointment: id, p_data: data || null, p_mime: data ? mime : null }).then(ok).then(function () { return true; }); },
       /* aspects (08/12) = { atendimento: 1..5, pontualidade, ambiente, som, imagem, conexao }; stars pode vir nulo (vira a média) */
+      /* estrelas e tags (15/12): tags = ['acolhimento', ...]; comment opcional */
+      reviewSession: function (id, stars, tags, comment) {
+        return sb.rpc('submit_session_review', { p_appointment: id, p_stars: stars, p_tags: tags && tags.length ? tags : null, p_comment: comment || null }).then(ok).then(function () { return true; });
+      },
       review: function (id, stars, liked, suggestion, aspects) {
         return sb.rpc('submit_review', { p_appointment: id, p_stars: stars || null, p_liked: liked || null, p_suggestion: suggestion || null, p_aspects: aspects || null }).then(ok).then(function () { return true; });
       }

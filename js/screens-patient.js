@@ -125,28 +125,43 @@
     return h('span', { class: 'badge ' + m[0] }, m[1]);
   }
 
-  /* Avaliação por aspectos (08/12): barras como a do humor e um campo de sugestões. Anônima. */
-  var RATE = ['Péssimo', 'Ruim', 'Regular', 'Bom', 'Ótimo'];
-  var ASPECTS = { in_person: [['atendimento', 'Atendimento'], ['pontualidade', 'Pontualidade'], ['ambiente', 'Ambiente do consultório']],
-                  online: [['atendimento', 'Atendimento'], ['pontualidade', 'Pontualidade'], ['som', 'Qualidade do som'], ['imagem', 'Qualidade da imagem'], ['conexao', 'Conexão']] };
+  /* Avaliação com estrelas e tags, como iFood e Uber (15/12). Anônima. 4 e 5 estrelas: o que foi bom; 1 a 3: o que pode melhorar. */
   function reviewSheet(a, onDone) {
-    var list = ASPECTS[a.mode] || ASPECTS.in_person;
-    var bars = list.map(function (x) { return { key: x[0], label: x[1], s: S.moodSlider({ label: x[1], words: RATE }) }; });
-    var sug = UI.field({ label: 'Sugestões', type: 'textarea', optional: true, rows: 3, maxlength: 1000 });
+    var stars = 0, picked = [];
+    var tagsBox = h('div', { class: 'rv-tags', 'aria-live': 'polite' });
+    var st = UI.stars({ label: 'Nota da sessão, de 1 a 5 estrelas', size: 40, onChange: function (n) {
+      var group = n >= 4 ? 'good' : 'bad', was = stars >= 4 ? 'good' : stars ? 'bad' : null;
+      stars = n;
+      if (group !== was) { picked = []; drawTags(group); }
+      btn.disabled = false;
+    } });
+    function drawTags(group) {
+      clear(tagsBox);
+      var list = UI.REVIEW_TAGS[group].filter(function (t) { return !t[2] || a.mode === 'online'; });
+      tagsBox.appendChild(h('p', { class: 'rv-q2' }, group === 'good' ? 'O que foi bom?' : 'O que pode melhorar?'));
+      tagsBox.appendChild(h('div', { class: 'chips rv-chips', role: 'group', 'aria-label': group === 'good' ? 'O que foi bom' : 'O que pode melhorar' }, list.map(function (t) {
+        var b = h('button', { type: 'button', class: 'chip rv-chip', 'aria-pressed': 'false', onclick: function () {
+          var k = picked.indexOf(t[0]);
+          if (k >= 0) picked.splice(k, 1); else picked.push(t[0]);
+          b.setAttribute('aria-pressed', k >= 0 ? 'false' : 'true'); b.classList.toggle('on', k < 0);
+        } }, t[1]);
+        return b;
+      })));
+    }
+    var com = UI.field({ label: 'Comentário', type: 'textarea', optional: true, rows: 3, maxlength: 1000, placeholder: 'Conte o que quiser sobre a sessão' });
     var general = h('div', { 'aria-live': 'polite' });
-    var btn = UI.button('Enviar avaliação', { type: 'submit' });
+    var btn = UI.button('Enviar avaliação', { type: 'submit', disabled: true });
     var sh;
     var form = h('form', { novalidate: true, class: 'review-form', onsubmit: function (ev) {
       ev.preventDefault(); general.textContent = '';
-      var asp = {};
-      bars.forEach(function (b) { if (b.s.get()) asp[b.key] = b.s.get(); });
-      if (!asp.atendimento) { general.appendChild(UI.notice('warn', 'Avalie pelo menos o atendimento.')); return; }
+      if (!stars) { general.appendChild(UI.notice('warn', 'Escolha de 1 a 5 estrelas.')); return; }
       UI.busy(btn, true);
-      API.booking.review(a.id, null, null, sug.value().trim(), asp).then(function () { sh.close('done'); UI.toast('Obrigado pela avaliação.', 'circle-check'); onDone(); })
+      API.booking.reviewSession(a.id, stars, picked.slice(), com.value().trim()).then(function () { sh.close('done'); UI.toast('Obrigado pela avaliação.', 'circle-check'); onDone(); })
         .catch(function (e) { UI.busy(btn, false); Diag.error('avaliar', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível enviar agora. Tente de novo.'))); });
     } },
-      bars.map(function (b) { return h('div', { class: 'field rate-row' }, h('div', { class: 'lbl' }, b.label), b.s.el); }), sug.el, general, btn);
-    sh = UI.sheet({ title: 'Avaliar a consulta', content: form, focus: null });
+      h('p', { class: 'rv-q' }, 'Como você avalia a sua sessão?'), h('div', { class: 'rv-stars' }, st.el), tagsBox, com.el,
+      h('p', { class: 'small muted' }, UI.svg('lock', 14), ' Anônima: seu psicólogo(a) não sabe quem avaliou.'), general, btn);
+    sh = UI.sheet({ title: 'Avaliar a sessão', content: form, focus: null });
     return sh;
   }
 
