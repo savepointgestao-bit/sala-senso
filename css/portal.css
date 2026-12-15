@@ -860,3 +860,21 @@ a.cta-card.lab-cta { color: inherit; text-decoration: none; }
 .proof-img { display: block; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 .checkin-box { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--pri-soft); margin-bottom: 12px; }
 .checkin-box .mood-face { flex: none; }
+/* escolher horário (14/12): hora e minuto grandes, fáceis de tocar */
+.time-pick { display: flex; align-items: flex-end; justify-content: center; gap: .6rem; margin: .5rem 0 1rem; }
+.time-col { display: flex; flex-direction: column; gap: .3rem; flex: 1; max-width: 9rem; }
+.time-col .lbl { font-size: .85rem; color: var(--mute); }
+.time-col select { font-size: 1.6rem; font-weight: 700; text-align: center; min-height: 56px; font-variant-numeric: tabular-nums; }
+.time-sep { font-size: 1.6rem; padding-bottom: .7rem; }
+/* agenda com zoom e seleção arrastando (14/12) */
+.gcal { --hp: 64px; --zw: 1; }
+.gcal-scroll { overflow: auto; }
+.gcal-inner { width: calc(100% * var(--zw)); min-width: 100%; }
+.gcal-scroll .gcal-heads { position: sticky; top: 0; z-index: 6; margin-bottom: 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+.gcal-scroll .gcal-gut { position: sticky; left: 0; z-index: 5; background: var(--surface); }
+.gcal-col { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.gcal-col.selecting { cursor: ns-resize; }
+.gcal-pick.range { animation: none; opacity: .92; }
+.gcal-dia .gcal-ev { padding: .3rem .55rem; gap: 2px; justify-content: flex-start; }
+.gcal-dia .gcal-ev .n { font-size: .9rem; }
+.gcal-dia .gcal-ev .m { font-size: .78rem; }

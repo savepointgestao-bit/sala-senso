@@ -136,7 +136,8 @@
 
   /* ------------------------------------------------------------ pagamentos */
   function payOut(p, withName) {
-    var o = { id: p.id, record_id: p.recordId, appointment_id: p.apptId || null, paid_on: p.paidOn, amount_cents: p.cents, sessions: p.sessions, method: p.method || null, note: p.note || null, receipt: receiptOf(p.id) };
+    var apS = p.apptId ? S.appts.filter(function (x) { return x.id === p.apptId; })[0] : null;
+    var o = { id: p.id, record_id: p.recordId, appointment_id: p.apptId || null, paid_on: p.paidOn, session_on: p.apptId ? (apS ? dayOf(apS.startsAt) : null) : (p.sessionOn || null), amount_cents: p.cents, sessions: p.sessions, method: p.method || null, note: p.note || null, receipt: receiptOf(p.id) };
     if (withName) o.name = recordLabel(p.recordId);
     return o;
   }
@@ -147,7 +148,7 @@
 
   function savePayment(p) {
     var u = pro();
-    obj(p); onlyKeys(p, ['id', 'record_id', 'appointment_id', 'paid_on', 'amount_cents', 'sessions', 'method', 'note', 'receipt']);
+    obj(p); onlyKeys(p, ['id', 'record_id', 'appointment_id', 'paid_on', 'session_on', 'amount_cents', 'sessions', 'method', 'note', 'receipt']);
     var t = today(), o = null, pay;
     if (has(p, 'id') && p.id !== null) {
       o = myPay(u, p.id);
@@ -161,6 +162,10 @@
       pay = { id: nid('pay'), seq: F.payments.length + 1, proId: u.id, recordId: p.record_id, apptId: null, paidOn: t, cents: null, sessions: 1, method: null, note: null, createdAt: Date.now() };
     }
     var live = o ? !!liveReceipt(o.id) : false;
+    if (has(p, 'session_on')) {
+      if (p.session_on === null || p.session_on === '') pay.sessionOn = null;
+      else { if (!isDay(p.session_on) || p.session_on < '2000-01-01' || p.session_on > addDays(t, 366)) throw pgErr('date_invalid'); pay.sessionOn = p.session_on; }
+    }
     if (has(p, 'appointment_id')) {
       if (p.appointment_id === null || p.appointment_id === '') pay.apptId = null;
       else {

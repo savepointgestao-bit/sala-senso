@@ -133,7 +133,6 @@
       if (o.limit && sorted.length > o.limit && o.moreHref) {
         holder.appendChild(h('a', { class: 'btn ghost mb16', href: o.moreHref }, 'Ver todos os pacientes (' + sorted.length + ')'));
       }
-      holder.appendChild(h('p', { class: 'pt-note' }, 'Você vê nível, humor, energia e ansiedade. O texto do diário só aparece quando o paciente compartilha.'));
     }
     if (list) { draw(list); return holder; }
     API.pro.overview(30).then(draw).catch(function (e) {
@@ -332,9 +331,7 @@
       D.psy.filter(function (x) { return x.verified === false; }).forEach(function (x) {
         out.unshift(S.pendingStrip('hourglass', 'Aguardando ' + x.full_name + ' conferir o seu cadastro. Depois disso você marca consultas por aqui.', '#/psicologo', 'Ver'));
       });
-      /* 08/12: humor antes da sessão e o botão de entrar 10 minutos antes */
-      var chk = S.canCheckin ? list.filter(function (a) { return S.canCheckin(a); })[0] : null;
-      if (chk) out.unshift(S.pendingStrip('smile', 'Como você está chegando para a consulta de ' + UI.dt.whenLabel(chk.starts_at) + '?', '#/consultas', 'Responder', function () { S.checkinSheet(chk, reload); }));
+      /* 08/12: botão de entrar 10 minutos antes (o "como você está chegando" saiu em 14/12) */
       var live = S.canJoin ? list.filter(function (a) { return S.canJoin(a); })[0] : null;
       if (live) out.unshift(h('section', { class: 'card join-now', 'aria-label': 'Consulta agora' },
         h('div', { class: 'grow' }, h('b', null, 'Sua consulta com ' + UI.firstName(live.professional_name)), h('span', { class: 'muted' }, ' às ' + UI.dt.hmOf(live.starts_at))), S.joinButton(live)));

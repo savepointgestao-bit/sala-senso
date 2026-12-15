@@ -889,7 +889,45 @@
       var u = needPro();
       S.waReminders = S.waReminders || {};
       S.waHours = S.waHours || {};
-      return tick({ on: S.waReminders[u.id] !== false, since: null, hours_before: S.waHours[u.id] || 24 });   // ligado por padrao desde 25/11/2026
+      S.waMinutes = S.waMinutes || {};
+      var hrs = S.waHours[u.id] || 24;
+      return tick({ on: S.waReminders[u.id] !== false, since: null, hours_before: hrs, minutes_before: S.waMinutes[u.id] || hrs * 60, consent_at: (S.waConsent || {})[u.id] || null });   // ligado por padrao desde 25/11/2026
+    },
+    setWaMinutes: function (min) {
+      var u = needPro();
+      return tick(null).then(function () {
+        if (u.verification !== 'verified') throw pgErr('not_allowed');
+        min = Number(min);
+        if (!(min >= 15 && min <= 10080 && min % 1 === 0)) throw pgErr('invalid_data');
+        S.waMinutes = S.waMinutes || {}; S.waMinutes[u.id] = min;
+        if ([120, 360, 720, 1440, 2880].indexOf(min) >= 0) { S.waHours = S.waHours || {}; S.waHours[u.id] = min / 60; }
+        return { minutes_before: min };
+      });
+    },
+    /* Lembrete por paciente (pro_patient_wa / pro_set_patient_wa, 14/12/2026): ligado por padrao; religar quem respondeu SAIR pede a confirmacao. */
+    patientWa: function (recordId) {
+      var u = needPro();
+      return tick(null).then(function () {
+        var r = recById(recordId);
+        if (!r || r.proId !== u.id) throw pgErr('not_found');
+        S.waOptin = S.waOptin || {};
+        var o = r.userId ? S.waOptin[r.userId] : null, stopped = !!(r.userId && S.waStopped && S.waStopped[r.userId]);
+        return { on: r.waOff !== true, has_account: !!r.userId, linked: !!r.userId, has_phone: !!(o && o.phone), phone_end: o && o.phone ? o.phone.slice(-4) : '', stopped: stopped, stopped_by: stopped ? 'whatsapp' : null };
+      });
+    },
+    setPatientWa: function (recordId, on, consent) {
+      var u = needPro(), self = this;
+      return tick(null).then(function () {
+        if (u.verification !== 'verified') throw pgErr('not_allowed');
+        var r = recById(recordId);
+        if (!r || r.proId !== u.id) throw pgErr('not_found');
+        r.waOff = !on;
+        if (on && r.userId && S.waStopped && S.waStopped[r.userId]) {
+          if (!consent) throw pgErr('consent_required');
+          delete S.waStopped[r.userId];
+        }
+        return self.patientWa(recordId);
+      });
     },
     setWaHours: function (hrs) {
       var u = needPro();
@@ -900,10 +938,12 @@
         return { hours_before: Number(hrs) };
       });
     },
-    setWaReminders: function (on) {
+    setWaReminders: function (on, consent) {
       var u = needPro();
       return tick(null).then(function () {
         if (u.verification !== 'verified') throw pgErr('not_allowed');
+        if (on && !consent) throw pgErr('consent_required');
+        if (on) { S.waConsent = S.waConsent || {}; S.waConsent[u.id] = new Date().toISOString(); }
         S.waReminders = S.waReminders || {};
         S.waReminders[u.id] = !!on;
         return { on: !!on };

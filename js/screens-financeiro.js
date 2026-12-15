@@ -234,6 +234,8 @@
       var priceNote = h('p', { class: 'small muted' });
       var method = UI.field({ label: 'Forma de pagamento', type: 'select', options: [['', 'Não informada']].concat(C.PAY_METHODS), value: pay ? (pay.method || '') : 'pix' });
       var date = UI.field({ label: 'Data do pagamento', type: 'date', required: true, max: today, min: '2000-01-01', value: pay ? pay.paid_on : today });
+      /* data da sessão (14/12): para lançar sessões antigas e montar o histórico; pagamento de uma consulta usa a data dela */
+      var sessDay = UI.field({ label: 'Data da sessão', type: 'date', optional: true, min: '2000-01-01', value: pay ? (pay.session_on || '') : today, hint: 'Pode ser uma data antiga, para registrar o histórico.' });
       var note = UI.field({ label: 'Observação', optional: true, maxlength: 200, value: pay ? pay.note || '' : '' });
       if (liveReceipt) { amount.input.disabled = true; date.input.disabled = true; }
       var receipt = pay ? null : UI.checkbox({ label: 'Emitir recibo deste pagamento', sw: true });
@@ -252,6 +254,7 @@
       function onAppt() {
         var id = apptSel.value(), a = X.ctx && X.ctx.pending_appointments ? X.ctx.pending_appointments.filter(function (x) { return x.id === id; })[0] : null;
         sessions.el.classList.toggle('hide', !!id || byAppt);
+        sessDay.el.classList.toggle('hide', !!id || byAppt);
         if (a) amount.input.value = C.moneyText(a.price_cents); else autoSessions();
       }
       function apply() {
@@ -288,11 +291,13 @@
           if (!txt(sessions.value()) || !isFinite(sv) || sv < 0 || sv > 500) { sessions.setError('Confira o número de sessões (de 0 a 500).'); bads.push(sessions.input); }
         }
         if (!liveReceipt && (!date.value() || date.value() > today || date.value() < '2000-01-01')) { date.setError('Escolha a data do pagamento.'); bads.push(date.input); }
+        if (!apptId && sessDay.value() && sessDay.value() < '2000-01-01') { sessDay.setError('Confira a data da sessão.'); bads.push(sessDay.input); }
         var wantReceipt = !!(receipt && receipt.checked());
         if (wantReceipt) rf.validate().forEach(function (n) { bads.push(n); });
         if (bads.length) { S.focusFirst(bads); return; }
         var p = { paid_on: date.value(), amount_cents: liveReceipt ? pay.amount_cents : cents, method: method.value() || null, note: txt(note.value()) || null };
         if (sv != null) p.sessions = Math.round(sv * 100) / 100;
+        if (!apptId) p.session_on = sessDay.value() || null;
         if (pay) p.id = pay.id; else { p.record_id = X.recordId; if (apptId) p.appointment_id = apptId; if (wantReceipt) p.receipt = rf.values(); }
         UI.busy(btn, true);
         fin().savePayment(p).then(function (r) {
@@ -305,12 +310,12 @@
         who ? who.el : h('p', { class: 'lead mb16' }, rec.name || ''),
         liveReceipt ? UI.notice('info', 'Esse pagamento tem recibo. Para mudar o valor ou a data, cancele o recibo antes.') : null,
         byAppt ? UI.notice('info', 'Pagamento de uma consulta específica.') : null,
-        apptSel.el, h('div', { class: 'grid2' }, amount.el, date.el), sessions.el, priceNote, method.el, note.el,
+        apptSel.el, h('div', { class: 'grid2' }, amount.el, date.el), sessDay.el, sessions.el, priceNote, method.el, note.el,
         receipt ? receipt.el : null, rbox, general, btn);
       body.appendChild(form);
 
       if (pay) {
-        sessions.el.classList.toggle('hide', byAppt);
+        sessions.el.classList.toggle('hide', byAppt); sessDay.el.classList.toggle('hide', byAppt);
         var acts = [];
         if (pay.receipt) acts.push(UI.button('Ver recibo ' + pay.receipt.number + (pay.receipt.canceled ? ' (cancelado)' : ''), { variant: 'ghost', icon: 'receipt', onclick: function () { sh.close('go'); S.receiptSheet(pay.receipt.id, { onChange: o.onDone }); } }));
         if (!liveReceipt) acts.push(UI.button('Emitir recibo', { variant: 'ghost', icon: 'receipt', onclick: function () { sh.close('go'); S.receiptCreateSheet({ payment: pay, name: rec.name, onDone: o.onDone }); } }));
@@ -371,7 +376,7 @@
     return rc ? h('span', { class: 'badge ' + (rc.canceled ? 'bad' : 'soft') }, UI.svg('receipt', 12), rc.canceled ? 'Recibo ' + rc.number + ' cancelado' : 'Recibo ' + rc.number) : null;
   }
   function payRow(p, o) {
-    var sess = p.appointment_id ? 'Uma consulta' : sessionsText(p.sessions);
+    var sess = p.appointment_id ? (p.session_on ? 'Consulta de ' + UI.fmtDate(p.session_on) : 'Uma consulta') : sessionsText(p.sessions) + (p.session_on ? ', sessão de ' + UI.fmtDate(p.session_on) : '');
     var sub = [UI.fmtDate(p.paid_on)].concat(o.name ? [C.methodLabel(p.method)] : [sess]).concat(o.name ? [sess] : []).concat(p.note ? [p.note] : []);
     return h('button', { type: 'button', class: 'item', onclick: o.onClick },
       h('span', { class: 'ico-box' }, UI.svg('wallet', 20)),

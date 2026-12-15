@@ -231,7 +231,6 @@
     var extra = [];
     if (a.status === 'scheduled' && a.mode === 'in_person' && a.office_note) extra.push(h('p', { class: 'small muted mb0' }, UI.svg('map-pin', 14), ' ', a.office_note));
     if (a.status === 'scheduled' && a.mode === 'online' && S.canJoin(a)) extra.push(S.joinButton(a, 'sm auto'));
-    else if (a.status === 'scheduled' && a.mode === 'online' && future) extra.push(h('p', { class: 'small muted mb0' }, UI.svg('video', 14), ' Entrar na consulta libera 10 minutos antes.'));
     if (a.checkin_at && a.checkin_mood) extra.push(h('p', { class: 'small mb0 confirmed' }, UI.svg('smile', 16), ' Você contou que está chegando: ' + CHECK_WORDS[a.checkin_mood - 1].toLowerCase() + '.'));
     if (a.payment_claimed_at && a.payment_status !== 'paid') extra.push(h('p', { class: 'small mb0 confirmed' }, UI.svg('banknote', 16), ' Pagamento avisado. ' + UI.firstName(a.professional_name) + ' confirma.'));
     if (a.status === 'declined' && a.decline_reason) extra.push(h('p', { class: 'small mb0' }, 'Recado: ', a.decline_reason));
@@ -267,7 +266,6 @@
         }).catch(function (e) { UI.toast(UI.errorText(e)); });
       } }));
     }
-    if (S.canCheckin(a)) actions.push(UI.button('Como estou chegando', { variant: 'ghost', auto: true, icon: 'smile', onclick: function () { S.checkinSheet(a, reload); } }));
     if (a.pix && a.price_cents != null && a.payment_status !== 'paid' && !a.payment_claimed_at) actions.push(UI.button('Pagar com Pix', { variant: 'ghost', auto: true, icon: 'qr-code', onclick: function () { S.pixSheet(a, reload); } }));
     if (a.can_review) actions.push(UI.button('Avaliar consulta', { auto: true, icon: 'star', onclick: function () { reviewSheet(a, reload); } }));
     return h('article', { class: 'card appt ' + a.status },
@@ -342,7 +340,6 @@
       area.appendChild(h('div', { class: 'mt16' }, note.el));
       if (info.office_note) area.appendChild(h('p', { class: 'small muted' }, UI.svg('map-pin', 14), ' ', info.office_note));
       if (info.price_cents != null) area.appendChild(h('div', { class: 'price-line' }, h('span', null, 'Valor da consulta'), h('b', null, UI.money(info.price_cents))));
-      area.appendChild(h('p', { class: 'small muted' }, 'Pagamento online: em breve. Por enquanto, combine o pagamento direto com o(a) psicólogo(a).'));
       area.appendChild(S.recordNote()); area.appendChild(general); area.appendChild(send);
     }
     load();

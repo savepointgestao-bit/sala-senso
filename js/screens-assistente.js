@@ -32,7 +32,7 @@
   var FAQ = [
     ['O que meu psicólogo(a) vê?', 'Seus dados de cadastro, o humor, a energia e a ansiedade que você registra, e as suas consultas. O texto do diário só vai para ele(a) se você escolher compartilhar. A avaliação da consulta é anônima.'],
     ['Como escolho se compartilho o diário?', 'Em Conta, abra "Meu psicólogo(a)". Lá você escolhe entre Perguntar, Sempre ou Nunca, e pode mudar quando quiser.'],
-    ['Como pago a consulta?', 'O pagamento pelo Senso ainda não está disponível, vem em breve. Por enquanto, combine o pagamento direto com o(a) psicólogo(a).'],
+    ['Como pago a consulta?', 'Combine o pagamento direto com o(a) psicólogo(a). Se ele(a) usar Pix, o botão Pagar com Pix aparece na consulta.'],
     ['Como mudo meu celular ou e-mail?', 'Em Conta, toque em "Editar meus dados". O e-mail também se troca por lá.'],
     ['Como baixo ou apago meus dados?', 'Em Conta, use "Baixar meus dados" ou a opção de apagar a conta. Os dois pedem a sua senha para confirmar.'],
     ['O que é o Lab?', 'Uma área só sua, com exercícios, jogos e estudo para cuidar da cabeça entre as sessões. Seu psicólogo(a) não tem acesso.']
@@ -445,12 +445,33 @@
     [/^#\/conta/, 'Dica: dúvida sobre senha ou privacidade? Eu explico.'],
     [/^#\/lab/, 'Dica: o Lab tem exercícios para relaxar. Vale uma pausa.']
   ];
-  var T = { el: null, msg: null, timer: 0, hideTimer: 0, shown: 0, last: 0, more: 0, off: false, seen: {} };
+  var T = { el: null, msg: null, timer: 0, hideTimer: 0, shown: 0, last: 0, more: 0, off: false, seen: {}, action: null, nudgeAt: '' };
 
   function tipClear() { clearTimeout(T.timer); clearTimeout(T.hideTimer); T.timer = 0; T.hideTimer = 0; }
   function tipHide() {
     clearTimeout(T.hideTimer); T.hideTimer = 0;
     if (T.el) T.el.hidden = true;
+    T.action = null;
+  }
+  /* Diário (14/12): toda vez que a pessoa entra, o assistente convida a registrar. Tocar na fala abre o registro.
+     Vale mesmo depois do X das dicas: é o jeito de criar um registro nesta tela. */
+  var NUDGES = ['Oi, {n}! Como você está hoje? Toque aqui para registrar seu humor.', 'Que bom te ver, {n}. Quer contar como está se sentindo agora?',
+    'Oi, {n}! Um registro rapidinho de como você está? Toque aqui.'];
+  function diaryNudge() {
+    var hash = location.hash || '';
+    if (!/^#\/diario\/?(\?.*)?$/.test(hash)) { T.nudgeAt = ''; return; }
+    if (T.nudgeAt === hash || !W.fab || W.fab.hidden || W.opened || window.__SENSO_NO_TIPS) return;
+    T.nudgeAt = hash;
+    tipClear();
+    setTimeout(function () {
+      if ((location.hash || '') !== hash || !W.fab || W.fab.hidden || W.opened) return;
+      tipEl();
+      var p = W.ctx && W.ctx.me && W.ctx.me.profile, nm = p ? UI.firstName(p.social_name || p.full_name || '') : '';
+      T.msg.textContent = NUDGES[Math.floor(Math.random() * NUDGES.length)].replace('{n}', nm || 'tudo bem').replace('Oi, tudo bem!', 'Oi!').replace('te ver, tudo bem.', 'te ver.');
+      T.action = function () { location.hash = '#/diario/novo'; };
+      T.el.hidden = false; T.el.classList.add('nudge'); T.el.lastChild.setAttribute('aria-label', 'Fechar o convite');
+      clearTimeout(T.hideTimer); T.hideTimer = 0;   /* fica até a pessoa tocar, fechar ou sair da tela */
+    }, 600);
   }
   function tipOn() { return !!T.el && !T.el.hidden; }
   function tipText() {
@@ -461,16 +482,23 @@
     }
     return TIP_MORE[T.more++ % TIP_MORE.length];
   }
+  function tipEl() {
+    if (T.el) return;
+    T.msg = h('button', { type: 'button', class: 'chat-tip-msg', onclick: function () { var act = T.action; tipHide(); if (act) act(); else A.open(); } });
+    T.el = h('div', { class: 'chat-tip', role: 'status' }, T.msg,
+      h('button', { type: 'button', class: 'chat-tip-x', 'aria-label': 'Fechar', onclick: function () {
+        if (!T.el.classList.contains('nudge')) T.off = true;   /* o convite do Diário volta na próxima visita; as dicas param */
+        tipClear(); tipHide();
+      } }, UI.svg('x', 16)));
+    T.el.hidden = true;
+    document.body.appendChild(T.el);
+  }
   function tipShow() {
     T.timer = 0;
     if (T.off || T.shown >= TIP_MAX || !W.fab || W.fab.hidden || W.opened || window.__SENSO_NO_TIPS) return;
-    if (!T.el) {
-      T.msg = h('button', { type: 'button', class: 'chat-tip-msg', onclick: function () { tipHide(); A.open(); } });
-      T.el = h('div', { class: 'chat-tip', role: 'status' }, T.msg,
-        h('button', { type: 'button', class: 'chat-tip-x', 'aria-label': 'Fechar e não mostrar mais dicas', onclick: function () { T.off = true; tipClear(); tipHide(); } }, UI.svg('x', 16)));
-      T.el.hidden = true;
-      document.body.appendChild(T.el);
-    }
+    tipEl();
+    T.el.classList.remove('nudge'); T.el.lastChild.setAttribute('aria-label', 'Fechar e não mostrar mais dicas');
+    T.action = null;
     T.msg.textContent = tipText();
     T.el.hidden = false;
     T.shown++; T.last = Date.now();
@@ -505,7 +533,12 @@
   function showFab() {
     if (!W.fab) return;
     W.fab.hidden = W.opened || !document.querySelector('#app .app[data-assist]') || !!document.querySelector('#app .app[data-game]');
-    if (W.fab.hidden) { tipClear(); tipHide(); } else if (!tipOn() && !T.timer) tipPlan();
+    var inDiary = /^#\/diario\/?(\?.*)?$/.test(location.hash || '');
+    if (!inDiary) T.nudgeAt = '';
+    if (T.el && T.el.classList.contains('nudge') && !inDiary) { T.el.classList.remove('nudge'); tipHide(); }
+    if (W.fab.hidden) { tipClear(); tipHide(); T.nudgeAt = ''; }
+    else if (inDiary) { /* o convite espera o Diário avisar que carregou (A.diaryReady) */ }
+    else if (!tipOn() && !T.timer) tipPlan();
   }
 
   var A = window.Assistant = {
@@ -522,6 +555,7 @@
       showFab();
     },
     isOpen: function () { return W.opened; },
+    diaryReady: function () { showFab(); diaryNudge(); },
     open: function () {
       if (!W.ctx || !document.querySelector('#app .app[data-assist]')) return;
       if (!W.chat) {

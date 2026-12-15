@@ -31,7 +31,6 @@
       actionRow('square-pen', 'Editar meus dados', null, function () { S.editProfile(ctx); }),
       pro && pro.verification === 'verified' && S.proSettingsSheet ? actionRow('file-text', 'Dados profissionais e recibos', null, function () { S.proSettingsSheet(ctx); }) : null,
       pro && pro.verification === 'verified' && S.autoSummarySheet ? actionRow('sparkles', 'Resumo automático das sessões', 'Escreve o rascunho sozinho depois da transcrição', function () { S.autoSummarySheet(ctx); }) : null,
-      isPat ? actionRow('message-circle', 'Aviso por WhatsApp', 'Mensagem antes da consulta', function () { S.waOptinSheet(ctx); }) : null,
       auth.hasPassword ? actionRow('mail', 'Trocar e-mail', null, function () { S.changeEmail(ctx); }) : null);
   };
 
@@ -66,7 +65,7 @@
   S.editProfile = function (ctx) {
     var p = ctx.me.profile, isPat = p.role === 'patient', today = UI.today();
     var name = UI.field({ label: 'Nome completo', autocomplete: 'name', required: true, autocapitalize: 'words', maxlength: 120, value: p.full_name });
-    var phone = UI.phoneField({ label: 'Celular com DDD', optional: !isPat, value: p.phone || '' });
+    var phone = UI.phoneField({ label: isPat ? 'Celular (WhatsApp) com DDD' : 'Celular com DDD', optional: !isPat, value: p.phone || '', hint: isPat ? 'Os lembretes da consulta pelo WhatsApp chegam neste número.' : null });
     var birth = isPat ? UI.field({ label: 'Data de nascimento', type: 'date', autocomplete: 'bday', required: true, max: today, min: '1900-01-01', value: p.birth_date || '' }) : null;
     var gName = isPat ? UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120, value: p.guardian_name || '' }) : null;
     var gPhone = isPat ? UI.phoneField({ label: 'Celular do responsável', value: p.guardian_phone || '' }) : null;

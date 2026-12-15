@@ -438,8 +438,11 @@
       /* Carga de um dia (YYYY-MM-DD; vazio = hoje) e da semana dele -> { day, daily_limit, weekly_limit, day_count, week_count } (limite null = desligado) */
       workload: function (ymd) { return sb.rpc('pro_workload', { p_day: ymd || null }).then(ok); },
       waReminders: function () { return sb.rpc('my_wa_reminders').then(ok); },
-      setWaReminders: function (on) { return sb.rpc('set_wa_reminders', { p_on: !!on }).then(ok); },
-      setWaHours: function (hrs) { return sb.rpc('set_wa_hours_before', { p_hours: Number(hrs) }).then(ok); }
+      setWaReminders: function (on, consent) { return sb.rpc('set_wa_reminders', { p_on: !!on, p_consent: !!consent }).then(ok); },
+      setWaHours: function (hrs) { return sb.rpc('set_wa_hours_before', { p_hours: Number(hrs) }).then(ok); },
+      setWaMinutes: function (min) { return sb.rpc('set_wa_minutes_before', { p_minutes: Number(min) }).then(ok); },
+      patientWa: function (recordId) { return sb.rpc('pro_patient_wa', { p_record: recordId }).then(ok); },
+      setPatientWa: function (recordId, on, consent) { return sb.rpc('pro_set_patient_wa', { p_record: recordId, p_on: !!on, p_consent: !!consent }).then(ok); }
     },
     /* aceite do paciente para receber lembretes pelo WhatsApp */
     wa: {

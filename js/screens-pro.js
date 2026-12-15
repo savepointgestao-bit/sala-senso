@@ -523,7 +523,38 @@
       }
       if (F) S.fichaCards(R, F, function () { S.fichaSheet(R, F, load); }).forEach(function (n) { box.appendChild(n); });
       box.appendChild(linkCard());
+      var wc = waCard(); if (wc) box.appendChild(wc);
       var tc = transferCard(); if (tc) box.appendChild(tc);
+      return box;
+    }
+
+    /* lembrete pelo WhatsApp deste paciente (14/12): o psicólogo liga ou desliga; religar quem respondeu SAIR pede confirmação */
+    function waCard() {
+      var pro = ctx.me && ctx.me.professional;
+      if (!R.linked || !(pro && pro.verification === 'verified') || !API.pro.patientWa) return null;
+      var box = h('section', { class: 'card', 'data-wa-patient': '' }, h('h2', null, 'Lembrete pelo WhatsApp'), UI.loading());
+      API.pro.patientWa(R.record_id).then(function (st) {
+        while (box.childNodes.length > 1) box.removeChild(box.lastChild);
+        var info = h('p', { class: 'small muted mb0', 'aria-live': 'polite' });
+        function say(x) {
+          info.textContent = x.stopped ? 'O paciente pediu para parar (respondeu SAIR). Ligue de novo só se ele pedir.'
+            : !x.on ? 'Desligado para este paciente.'
+            : !x.has_phone ? 'Ligado, mas o paciente ainda não tem celular válido em Meus dados.'
+            : 'Ligado. Vai para o celular terminado em ' + x.phone_end + '.';
+        }
+        var t = UI.toggle({ value: !!st.on && !st.stopped, label: 'Mandar lembrete da consulta para este paciente', onChange: function (v) {
+          var ask = v && st.stopped ? UI.confirmBox({ title: 'O paciente pediu para voltar?', ok: 'Sim, ele pediu', cancel: 'Voltar',
+            text: R.full_name + ' respondeu SAIR no WhatsApp. Só ligue de novo se ele pediu para voltar a receber.' }) : Promise.resolve(true);
+          return ask.then(function (yes) {
+            if (!yes) throw new Error('cancel');
+            return API.pro.setPatientWa(R.record_id, v, true).then(function (x) { st = x; say(x); UI.toast(v ? 'Lembrete ligado para ' + UI.firstName(R.full_name) + '.' : 'Lembrete desligado para ' + UI.firstName(R.full_name) + '.', 'circle-check'); })
+              .catch(function (e) { Diag.error('wa-paciente', e); UI.toast(UI.errorText(e, 'Não foi possível salvar agora.')); throw e; });
+          });
+        } });
+        say(st);
+        box.appendChild(h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Lembrete automático'), h('span', { class: 's' }, 'Só o dia e a hora, sem o seu nome. A chave geral fica em Conta, Atendimento.')), t.el));
+        box.appendChild(info);
+      }).catch(function (e) { Diag.error('wa-paciente', e); while (box.childNodes.length > 1) box.removeChild(box.lastChild); box.appendChild(UI.notice('bad', 'Não foi possível carregar agora.')); });
       return box;
     }
 

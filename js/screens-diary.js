@@ -248,15 +248,14 @@
     var box = h('div');
     var calBox = h('div', { class: 'hide' });
     var newBtn = h('a', { class: 'btn auto sm only-desk hide', href: '#/diario/novo' }, UI.svg('plus', 18), 'Novo registro');
-    var fab = h('a', { class: 'fab hide', href: '#/diario/novo', 'aria-label': 'Novo registro' }, UI.svg('plus', 26));
     var calLoaded = false, tabs = null;
     var tabsHolder = h('div');
     var node = S.shell(ctx, 'diario', [
       h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Diário'), h('p', { class: 'private' }, UI.svg('lock', 14), 'O texto é só seu, a menos que você compartilhe')), newBtn),
-      tabsHolder, box, calBox, fab]);
+      tabsHolder, box, calBox]);
 
     function gate() {
-      clear(box); newBtn.classList.add('hide'); fab.classList.add('hide'); clear(tabsHolder);
+      clear(box); newBtn.classList.add('hide'); clear(tabsHolder);
       var ok = UI.button('Autorizar e começar', { onclick: function () {
         UI.busy(ok, true);
         API.setConsent('diary', true).then(load).catch(function (e) { UI.busy(ok, false); Diag.error('diario-consent', e); UI.toast('Não deu para salvar. Tente de novo.'); });
@@ -296,8 +295,9 @@
         return Promise.all([API.diary.list(), API.sharing.entryShares().catch(function () { return []; })]).then(function (r) {
           var list = r[0], shares = r[1];
           clear(box); clear(tabsHolder);
-          newBtn.classList.remove('hide'); fab.classList.remove('hide');
-          if (!list.length) { newBtn.classList.add('hide'); fab.classList.add('hide'); return empty(); }
+          newBtn.classList.remove('hide');
+          if (window.Assistant && Assistant.diaryReady) Assistant.diaryReady();   /* convite para registrar (14/12), só com o diário liberado */
+          if (!list.length) { newBtn.classList.add('hide'); return empty(); }
           tabs = UI.segmented({ label: 'Ver como', value: 'lista', options: [['lista', 'Registros'], ['calendario', 'Calendário']], onChange: function (v) {
             box.classList.toggle('hide', v !== 'lista'); calBox.classList.toggle('hide', v !== 'calendario');
             if (v === 'calendario' && !calLoaded) { calLoaded = true; drawCalendar(); }

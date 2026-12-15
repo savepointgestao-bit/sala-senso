@@ -229,7 +229,46 @@
     return fallback || 'Não deu certo agora. Tente de novo.';
   }
 
-  Object.assign(UI, { sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, waNumber: waNumber, waLink: waLink, copyText: copyText,
+  /* ---------------------------------------------------------------- escolher horário (14/12)
+     No celular o relógio do Android às vezes não devolvia o horário escolhido. Agora todo campo de horário abre esta janela,
+     com hora, minuto e o botão Salvar. No computador o campo continua normal (dá para digitar). */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function timeSheet(input) {
+    var cur = /^\d{2}:\d{2}/.test(input.value) ? input.value.slice(0, 5) : '';
+    var hh = cur ? +cur.slice(0, 2) : 9, mm = cur ? +cur.slice(3, 5) : 0;
+    var lbl = (input.id && document.querySelector('label[for="' + input.id + '"]')) || null;
+    var title = (lbl ? lbl.childNodes[0] && lbl.childNodes[0].textContent : '') || input.getAttribute('aria-label') || 'Horário';
+    var hourSel = h('select', { 'aria-label': 'Hora' }), minSel = h('select', { 'aria-label': 'Minuto' });
+    for (var i = 0; i < 24; i++) hourSel.appendChild(h('option', { value: String(i) }, pad2(i)));
+    var mins = []; for (var m = 0; m < 60; m += 5) mins.push(m);
+    if (mins.indexOf(mm) < 0) { mins.push(mm); mins.sort(function (a, b) { return a - b; }); }
+    mins.forEach(function (x) { minSel.appendChild(h('option', { value: String(x) }, pad2(x))); });
+    hourSel.value = String(hh); minSel.value = String(mm);
+    var s;
+    function put(v) {
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      s.close('done');
+    }
+    var save = UI.button('Salvar', { onclick: function () { put(pad2(+hourSel.value) + ':' + pad2(+minSel.value)); } });
+    var clearBtn = !input.required && cur ? UI.button('Limpar', { variant: 'ghost', onclick: function () { put(''); } }) : null;
+    s = sheet({ title: title, small: true, content: [
+      h('div', { class: 'time-pick' }, h('label', { class: 'time-col' }, h('span', { class: 'lbl' }, 'Hora'), hourSel), h('b', { class: 'time-sep', 'aria-hidden': 'true' }, ':'),
+        h('label', { class: 'time-col' }, h('span', { class: 'lbl' }, 'Minuto'), minSel)),
+      h('div', { class: 'dialog-actions' }, save, clearBtn)], focus: hourSel });
+  }
+  var coarse = false;
+  try { coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* ignore */ }
+  function isTime(t) { return t && t.tagName === 'INPUT' && t.type === 'time' && !t.disabled; }
+  if (coarse) {
+    /* antes do relógio do sistema abrir: trava o campo e abre a nossa janela no toque */
+    document.addEventListener('pointerdown', function (ev) { if (isTime(ev.target)) ev.target.readOnly = true; }, true);
+    document.addEventListener('focusin', function (ev) { if (isTime(ev.target)) ev.target.readOnly = true; }, true);
+    document.addEventListener('click', function (ev) { if (!isTime(ev.target)) return; ev.preventDefault(); timeSheet(ev.target); }, true);
+  }
+
+  Object.assign(UI, { timeSheet: timeSheet, sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, waNumber: waNumber, waLink: waLink, copyText: copyText,
     tabs: tabs, empty: empty, pageHead: pageHead, loading: loading, errorText: errorText, digits: digits,
     dt: { parts: parts, dayOf: dayOf, hmOf: hmOf, today: todaySP, addDays: addDays, dow: dowOf, at: atSP, dayLabel: dayLabel, whenLabel: whenLabel, monthName: monthName, ageOn: ageOn, MONTHS: MONTHS, MON3: MON3, WEEK: WEEK, WEEK3: WEEK3 },
     money: money });
