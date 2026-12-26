@@ -231,7 +231,7 @@
     },
     /* botao do topo (celular e menu lateral) */
     button: function (cls) {
-      return h('button', { type: 'button', class: 'icon-btn pro-bot-btn ' + (cls || ''), 'aria-label': 'Assistente', 'aria-haspopup': 'dialog', onclick: function () { P.open(); } }, BotAvatar.svg(26, 'ok'));
+      return h('button', { type: 'button', class: cls || 'chat-fab', 'aria-label': 'Abrir o assistente', 'aria-haspopup': 'dialog', onclick: function () { P.open(); } }, BotAvatar.svg(42, 'ok'));
     },
     isOpen: function () { return W.opened; },
     open: function () {

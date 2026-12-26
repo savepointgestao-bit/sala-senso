@@ -798,7 +798,7 @@ a.cta-card.lab-cta { color: inherit; text-decoration: none; }
 .gcal-ev.ev-no_show .n { text-decoration: line-through; }
 .gcal-ev.ev-requested, .gcal-ev.ev-reschedule_proposed { border: 1.5px dashed var(--pc); border-left-width: 4px; background: color-mix(in srgb, var(--pc) 8%, var(--surface)); }
 .gmon-ev { --pc: var(--pri); background: var(--pc); color: #fff; font-weight: 650; border-radius: 6px; padding: 1px 5px; font-size: .68rem; }
-.gmon-ev.ev-done { opacity: .6; }
+.gmon-ev.ev-done { opacity: .78; }
 .gmon-ev.ev-no_show { opacity: .55; text-decoration: line-through; }
 .gmon-ev.ev-requested, .gmon-ev.ev-reschedule_proposed { background: transparent; color: var(--pc); box-shadow: inset 0 0 0 1.5px var(--pc); }
 .gmon-day { transition: background .18s; }
@@ -894,3 +894,50 @@ a.cta-card.lab-cta { color: inherit; text-decoration: none; }
 /* App (16/12): sem a barra de rolagem que aparece ao subir e descer; a rolagem continua normal */
 html.in-app, html.in-app * { scrollbar-width: none; }
 html.in-app::-webkit-scrollbar, html.in-app *::-webkit-scrollbar { display: none; width: 0; height: 0; background: transparent; }
+
+/* Agenda com cara de Google Agenda (26/12): blocos arredondados, sem linhas de grade */
+.gcal { --tile: color-mix(in srgb, var(--ink) 5%, var(--bg)); }
+.gmon-heads span { text-transform: none; font-size: .8rem; }
+.gmon { gap: 4px; border: 0; border-radius: 0; overflow: visible; background: none; }
+.gmon-day { border: 0; border-radius: 12px; background: var(--tile); min-height: 6rem; padding: .3rem 3px; }
+.gmon-day:nth-child(7n) { border-right: 0; }
+.gmon-day.out { background: var(--tile); color: var(--mute); }
+.gmon-day.out .dn { color: var(--mute); font-weight: 500; }
+.gmon-day.closed { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mute) 12%, var(--tile)) 0 6px, var(--tile) 6px 12px); }
+.gmon-day .dn { width: auto; min-width: 1.9rem; padding: 0 .35rem; border-radius: 999px; font-size: .9rem; }
+.gmon-ev { border-radius: 5px; padding: 2px 4px; font-size: .7rem; text-overflow: clip; }
+.gcal-scroll { border: 0; border-radius: 0; background: var(--bg); }
+.gcal-scroll .gcal-heads, .gcal-scroll .gcal-gut { background: var(--bg); }
+.gcal-scroll .gcal-heads { border-bottom: 0; }
+.gcal-dayhead .wd { text-transform: none; font-size: .78rem; }
+.gcal-col { border-left: 0; padding: 0 2px; }
+.gcal-col.today { background: none; }
+.gcal-line { border-top: 0; height: calc(var(--hp) - 4px); margin-top: 2px; left: 2px; right: 2px; border-radius: 10px; background: var(--tile); }
+.gcal-work { left: 2px; right: 2px; border-radius: 10px; background: color-mix(in srgb, var(--pri) 9%, transparent); z-index: 1; }
+.gcal-closed { left: 2px; right: 2px; border-radius: 10px; z-index: 1; }
+.gcal-ev { z-index: 3; border-radius: 8px; }
+.gcal-pick { overflow: hidden; z-index: 4; }
+.gcal-semana .gcal-pick { padding: .15rem .2rem; font-size: .62rem; line-height: 1.2; overflow-wrap: anywhere; }
+
+/* Agenda em lista, rolagem sem fim (26/12) */
+.glist { display: flex; flex-direction: column; gap: .35rem; padding-bottom: 5rem; }
+.glist-sent { min-height: 1px; }
+.glist-month { margin: 1rem 0 .4rem; padding: 1.4rem 1rem; border-radius: 16px; font-size: 1.35rem; font-weight: 800; color: var(--pri-ink); background: linear-gradient(120deg, var(--pri), color-mix(in srgb, var(--pri) 55%, #2d6cdf)); }
+.glist-week { margin: .7rem 0 .1rem 3.9rem; font-size: .82rem; color: var(--mute); }
+.glist-day { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .5rem; align-items: start; }
+.glist-date { display: flex; flex-direction: column; align-items: center; padding-top: .1rem; }
+.glist-date .wd { font-size: .78rem; color: var(--mute); }
+.glist-date .dn { width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border-radius: 50%; font-size: 1.35rem; font-weight: 700; }
+.glist-day.today .wd { color: var(--pri-text); font-weight: 700; }
+.glist-day.today .dn { background: var(--pri); color: var(--pri-ink); }
+.glist-evs { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.glist-none { margin: .65rem 0 0; color: var(--mute); }
+.glist-ev { --pc: var(--pri); display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-height: 2.6rem; padding: .5rem .8rem; border: 0; border-radius: 12px; background: var(--pc); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.glist-ev .n { font-weight: 700; font-size: .95rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glist-ev .m { font-size: .8rem; opacity: .92; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glist-ev:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.glist-ev.ev-done { opacity: .7; }
+.glist-ev.ev-no_show .n { text-decoration: line-through; }
+.glist-ev.ev-requested, .glist-ev.ev-reschedule_proposed { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--pc); }
+.glist-ev.bday { background: #b45309; }
+.glist-ev.closed { cursor: default; color: var(--ink); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mute) 14%, var(--tile)) 0 6px, var(--tile) 6px 12px); }

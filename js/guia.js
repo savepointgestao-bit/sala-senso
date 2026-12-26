@@ -6,13 +6,15 @@
   'use strict';
   var h = UI.h;
   /* 15/12: a cada versão nova do app os guias aparecem de novo (uma vez). No APK vale a versão instalada; no site, GUIA_VERSAO. */
-  var GUIA_VERSAO = '2.9.1';
+  var GUIA_VERSAO = '2.9.3';
   function pfx() { var v = ''; try { v = (window.Native && Native.version && Native.version()) || ''; } catch (e) { /* ignore */ } return 'senso-guia-' + (v || GUIA_VERSAO) + '-'; }
 
   /* [icone, titulo, texto] por tela. Textos curtos, so o que a tela faz. */
   var PAGES = {
     pro: {
-      inicio: { steps: [['house', 'Seu dia aqui', 'As consultas de hoje, os pedidos esperando e o que pede sua atenção aparecem no Início.']] },
+      inicio: { steps: [['house', 'Seu dia aqui', 'As consultas de hoje, os pedidos esperando e o que pede sua atenção aparecem no Início.'],
+        ['message-circle', 'Assistente', 'Toque na bolinha do canto para marcar consulta, achar um paciente ou ver o dia, por toque ou por voz.'],
+        ['smartphone', 'Widget', 'No celular, coloque o widget do Senso na tela inicial para ver as próximas consultas.']] },
       pacientes: { help: true, steps: [
         ['user-plus', 'Cadastre seus pacientes', 'Toque em "Novo paciente" ou mande o seu link de cadastro para a pessoa criar a própria conta.'],
         ['circle-check', 'Confira quem chegou', 'Quem se cadastra pelo seu link aparece aqui para você conferir os dados.']] },
@@ -21,6 +23,8 @@
         ['bell-ring', 'Lembrete pelo WhatsApp', 'Na ficha você liga ou desliga o lembrete da consulta só para este paciente.']] },
       agenda: { help: true, steps: [
         ['calendar-days', 'Sua agenda', 'Veja por dia, semana ou mês. Toque num horário livre para marcar uma consulta.'],
+        ['clipboard-list', 'Lista', 'Em Lista aparecem consultas, pedidos, aniversários, dias fechados e sessões a receber, dia após dia.'],
+        ['search', 'Marcar consulta', 'Busque o paciente pelo nome ou cadastre um novo na hora. O horário se escolhe rolando hora e minuto.'],
         ['calendar-plus', 'Vários horários de uma vez', 'Segure e arraste para escolher um trecho: marque uma consulta nele ou feche o horário. Use dois dedos para aproximar.'],
         ['calendar-x', 'Férias e folgas', 'No Mês, segure e arraste pelos dias ou toque em "Fechar dias" para fechar férias, recesso ou feriado.'],
         ['inbox', 'Pedidos', 'Os pedidos dos pacientes chegam em Pedidos para você aprovar, recusar ou sugerir outro horário.'],
@@ -38,7 +42,8 @@
         ['message-circle', 'Registre pelo assistente', 'Ao abrir o Diário, o assistente pergunta como você está. Toque na fala dele para registrar.']] },
       consultas: { steps: [
         ['calendar-days', 'Suas consultas', 'Peça horários, confirme presença e acompanhe suas consultas aqui.'],
-        ['star', 'Avalie a sessão', 'Depois da consulta, dê de 1 a 5 estrelas e marque o que foi bom ou o que pode melhorar. É anônimo.']] }
+        ['star', 'Avalie a sessão', 'Depois da consulta, dê de 1 a 5 estrelas e marque o que foi bom ou o que pode melhorar. É anônimo.']] },
+      lab: { steps: [['flask-conical', 'Lab', 'Jogos, exercícios para relaxar e aulas curtas sobre saúde mental. Só você vê.']] }
     }
   };
   function keyOf(path) {

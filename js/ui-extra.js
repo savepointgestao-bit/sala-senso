@@ -311,33 +311,49 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   /* Roda de rolagem (hora ou minuto), como no despertador do celular (25/12). */
   function wheel(values, cur, label) {
-    var ROW = 44, idx = Math.max(0, values.indexOf(cur));
-    var col = h('div', { class: 'tw-col', tabindex: '0', role: 'spinbutton', 'aria-label': label, 'aria-valuemin': String(values[0]), 'aria-valuemax': String(values[values.length - 1]) });
-    var items = values.map(function (v, i) { return h('div', { class: 'tw-it', onclick: function () { go(i, true); } }, pad2(v)); });
-    items.forEach(function (it) { col.appendChild(it); });
-    var t = null;
+    /* rolagem sem fim: a lista se repete e, quando para, volta para a cópia do meio sem o olho perceber */
+    var ROW = 44, N = values.length, COPIES = 7, MID = 3;
+    var pos = MID * N + Math.max(0, values.indexOf(cur));
+    var col = h('div', { class: 'tw-col', tabindex: '0', role: 'spinbutton', 'aria-label': label, 'aria-valuemin': String(values[0]), 'aria-valuemax': String(values[N - 1]) });
+    var items = [];
+    for (var c = 0; c < COPIES; c++) values.forEach(function (v, i) {
+      var k = c * N + i;
+      var it = h('div', { class: 'tw-it', 'aria-hidden': 'true', onclick: function () { go(k, true); } }, pad2(v));
+      items.push(it); col.appendChild(it);
+    });
+    var t = null, onIt = null;
+    function val() { return values[((pos % N) + N) % N]; }
     function mark() {
-      items.forEach(function (it, i) { it.classList.toggle('on', i === idx); });
-      col.setAttribute('aria-valuenow', String(values[idx])); col.setAttribute('aria-valuetext', pad2(values[idx]));
+      if (onIt) onIt.classList.remove('on');
+      onIt = items[pos]; if (onIt) onIt.classList.add('on');
+      col.setAttribute('aria-valuenow', String(val())); col.setAttribute('aria-valuetext', pad2(val()));
     }
-    function go(i, smooth) {
-      idx = Math.max(0, Math.min(values.length - 1, i)); mark();
-      try { col.scrollTo({ top: idx * ROW, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { col.scrollTop = idx * ROW; }
+    function recenter() {
+      var r = ((pos % N) + N) % N, np = MID * N + r;
+      if (np !== pos) { pos = np; col.scrollTop = pos * ROW; mark(); }
+    }
+    function go(k, smooth) {
+      pos = Math.max(0, Math.min(COPIES * N - 1, k)); mark();
+      try { col.scrollTo({ top: pos * ROW, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { col.scrollTop = pos * ROW; }
     }
     col.addEventListener('scroll', function () {
-      var i = Math.round(col.scrollTop / ROW);
-      if (i !== idx && i >= 0 && i < values.length) { idx = i; mark(); }
-      clearTimeout(t); t = setTimeout(function () { if (Math.abs(col.scrollTop - idx * ROW) > 1) go(idx, true); }, 140);
+      var k = Math.round(col.scrollTop / ROW);
+      if (k !== pos && k >= 0 && k < COPIES * N) { pos = k; mark(); }
+      clearTimeout(t);
+      t = setTimeout(function () {
+        if (Math.abs(col.scrollTop - pos * ROW) > 1) { go(pos, true); return; }
+        recenter();
+      }, 160);
     }, { passive: true });
     col.addEventListener('keydown', function (ev) {
-      if (ev.key === 'ArrowUp') { ev.preventDefault(); go(idx - 1, true); }
-      else if (ev.key === 'ArrowDown') { ev.preventDefault(); go(idx + 1, true); }
+      if (ev.key === 'ArrowUp') { ev.preventDefault(); clearTimeout(t); recenter(); go(pos - 1, false); }
+      else if (ev.key === 'ArrowDown') { ev.preventDefault(); clearTimeout(t); recenter(); go(pos + 1, false); }
     });
     mark();
     var tries = 0;
-    (function place() { if (col.offsetHeight) { col.scrollTop = idx * ROW; return; } if (++tries < 40) setTimeout(place, 25); })();
+    (function place() { if (col.offsetHeight) { col.scrollTop = pos * ROW; return; } if (++tries < 40) setTimeout(place, 25); })();
     var box = h('div', { class: 'tw' }, h('span', { class: 'lbl' }, label), h('div', { class: 'tw-win' }, col));
-    return { el: box, col: col, get: function () { return values[idx]; } };
+    return { el: box, col: col, get: val };
   }
   function timeSheet(input) {
     var cur = /^\d{2}:\d{2}/.test(input.value) ? input.value.slice(0, 5) : '';

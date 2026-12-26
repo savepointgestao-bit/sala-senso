@@ -100,7 +100,6 @@
     /* So dentro do app do celular: avisa o bloqueio (nome na tela do PIN) e os lembretes (reprogramar os avisos). */
     if (window.AppLock) AppLock.touch(ctx);
     if (window.AppReminders) AppReminders.touch(ctx);
-    var lockBtn = window.AppLock && AppLock.enabled() && S.lockButton ? S.lockButton() : null;
 
     function link(it) { return h('a', { href: it[1], 'aria-current': active === it[0] ? 'page' : null }, UI.svg(it[2], 22), h('span', null, it[3])); }
     /* Menu lateral com titulos por grupo (menu.sections); sem titulos, a lista corrida de antes. */
@@ -132,7 +131,7 @@
     }
     if (pro && !adminMode && window.Recorder) Recorder.attach(ctx);   /* so no APK: barra "Gravando" e avisos pendentes da gravacao */
     if (withHelp && window.Assistant) Assistant.attach(ctx);   /* botao redondo do assistente em todas as telas do paciente */
-    var proBot = pro && !adminMode && window.ProAssistant;   /* assistente do psicologo (16/12): botao no topo, sem IA */
+    var proBot = pro && !adminMode && window.ProAssistant;   /* assistente do psicologo (16/12): bolinha no canto, sem IA */
     if (proBot) ProAssistant.attach(ctx);
 
     var moreBtn = menu.more.length ? h('button', { type: 'button', class: 'more-btn', 'aria-current': activeMore ? 'page' : null, 'aria-haspopup': 'dialog', onclick: function () {
@@ -145,7 +144,7 @@
     var node = h('div', { class: 'app', 'data-assist': withHelp ? '1' : null, 'data-joy': pro && !adminMode ? '1' : null, 'data-role': adminMode ? null : (pro ? 'pro' : 'patient') },   /* joystick do psicologo (so no APK: joystick.js) */
       h('a', { class: 'skip-link', href: '#conteudo' }, 'Pular para o conteúdo'),
       h('aside', { class: 'side' },
-        h('div', { class: 'side-top' }, UI.brand('#/inicio'), readBtn('side-read'), proBot ? ProAssistant.button('side-bot') : null, withBell ? bellButton(ctx) : null),
+        h('div', { class: 'side-top' }, UI.brand('#/inicio'), readBtn('side-read'), withBell ? bellButton(ctx) : null),
         h('nav', { 'aria-label': 'Menu principal' }, sideNav()),
         withHelp ? helpBtn('side-help') : null,
         S.modeSwitch(ctx, true),
@@ -156,12 +155,11 @@
           h('div', { class: 'mhead-right' },
             withHelp ? helpBtn('mhead-help') : null,
             readBtn('mhead-read'),
-            proBot ? ProAssistant.button('mhead-bot') : null,
-            lockBtn,
             withBell ? bellButton(ctx) : null,
             h('a', { class: 'mhead-me', href: '#/conta', 'aria-label': 'Minha conta' }, me()))),
         h('main', { class: 'main', id: 'conteudo', tabindex: '-1' }, content)),
-      h('nav', { class: 'bottom', 'aria-label': 'Menu' }, menu.main.map(link), moreBtn));
+      h('nav', { class: 'bottom', 'aria-label': 'Menu' }, menu.main.map(link), moreBtn),
+      proBot ? ProAssistant.button('chat-fab pro-fab') : null);   /* 26/12: o assistente volta a ser a bolinha do canto, como no paciente */
     if (withBell) {
       refreshCount();
       pollTimer = setInterval(refreshCount, 60000);
