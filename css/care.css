@@ -290,7 +290,7 @@ button.appt-row:hover { background: var(--surface2); }
 .sos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
 .sos-call { display: grid; gap: .1rem; text-decoration: none; color: var(--ink); background: var(--surface); border: 1.5px solid transparent; border-radius: var(--r-m); padding: .7rem .75rem; text-align: left; }
 .sos-call:hover { border-color: var(--bad); }
-.sos-call.main { border-color: var(--bad); }
+.sos-call.sos-main { border-color: var(--bad); }
 .sos-psy:not(:empty) { margin-top: .5rem; }
 .sos-call.psy { border-color: var(--pri); }
 .sos-call.psy .sos-num { color: var(--pri-text); }
@@ -446,3 +446,14 @@ html[data-font="lg"] body { font-size: 17px; }
 .review-form .rv-chip.on, .review-form .rv-chip.on:hover { background: var(--pri); border-color: var(--pri); color: var(--pri-ink); opacity: 1; }
 .review-form .rv-chip { transition: none; }
 .rv-tagbars .t { display: flex; justify-content: space-between; gap: .5rem; }
+
+/* Paciente da consulta: busca e lista (25/12) */
+.pp-list { margin-top: .5rem; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); max-height: 16rem; overflow-y: auto; }
+.pp-item { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.9rem; padding: .55rem .85rem; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.pp-item:last-child { border-bottom: 0; }
+.pp-item:hover, .pp-item:focus-visible { background: var(--pri-soft, var(--bg)); }
+.pp-new { color: var(--pri-text); font-weight: 700; }
+.pp-tag { font-size: .76rem; color: var(--mute); }
+.pp-none { margin: 0; padding: .7rem .85rem; border-bottom: 1px solid var(--line); }
+.pp-chosen { display: flex; align-items: center; gap: .6rem; padding: .7rem .85rem; border: 1.5px solid var(--pri); border-radius: var(--r-m); background: var(--surface); }
+.pp-chosen b { flex: 1; min-width: 0; }

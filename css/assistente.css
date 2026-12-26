@@ -105,3 +105,20 @@ html.chat-open, html.chat-open body { overflow: hidden; }
 @media (max-width: 640px) {
   .bubble { max-width: 90%; }
 }
+
+/* ---------------------------------------------------------------- assistente do psicologo (16/12): botao no topo e listas das respostas */
+.pro-bot-btn { padding: 0; display: grid; place-items: center; }
+.pro-bot-btn svg { display: block; }
+.pchat-list { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .45rem; }
+.pchat-list li { display: grid; gap: .1rem; }
+.pchat-list a { font-weight: 650; color: var(--pri); text-decoration: none; }
+.pchat-list a:hover { text-decoration: underline; }
+.pchat-sub { font-size: .86rem; color: var(--mute); }
+/* botao de falar (16/12) */
+.mic-btn { display: inline-flex; align-items: center; gap: .4rem; align-self: flex-start; margin: .1rem 0 .6rem; padding: .45rem .85rem; border-radius: 999px; border: 1.5px solid var(--pri); background: var(--surface); color: var(--pri); font: inherit; font-weight: 650; font-size: .9rem; cursor: pointer; }
+.mic-btn.on { background: var(--pri); color: var(--pri-ink, #fff); animation: mic-pulse 1.2s ease-in-out infinite; }
+.mic-btn:focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }
+@keyframes mic-pulse { 50% { box-shadow: 0 0 0 6px var(--pri-soft); } }
+@media (prefers-reduced-motion: reduce) { .mic-btn.on { animation: none; } }
+.chat-form .chat-mic { margin: 0; padding: 0; width: 44px; height: 44px; justify-content: center; flex: 0 0 auto; }
+.chat-form .chat-mic .mic-lbl { display: none; }

@@ -21,7 +21,7 @@
     var social = UI.field({ label: 'Nome social', optional: true, autocapitalize: 'words', maxlength: 120, value: w.social_name || '' });
     var cpf = C.cpfField({ label: 'CPF', optional: true, value: w.cpf || '' });
     var birth = UI.field({ label: 'Data de nascimento', type: 'date', optional: true, max: today, min: '1900-01-01', value: w.birth || '' });
-    var phone = UI.phoneField({ label: 'Celular (WhatsApp)', optional: true, value: w.phone || '', hint: 'Com DDD.' });
+    var phone = UI.phoneField({ label: 'Celular (WhatsApp)', optional: true, value: w.phone || '' });
     var email = UI.field({ label: 'E-mail', type: 'email', optional: true, inputmode: 'email', maxlength: 200, value: w.email || '' });
     var gender = UI.field({ label: 'Gênero', type: 'select', options: C.listOpts(C.LISTS.gender), value: w.gender || '' });
     var city = UI.field({ label: 'Cidade', optional: true, maxlength: 80, autocapitalize: 'words', value: w.city || '' });
@@ -117,8 +117,8 @@
       return r;
     }
     if (!rows.length) {
-      listBox.appendChild(list.length ? UI.empty('search', 'Ninguém por aqui', 'Ninguém na lista com essa busca. Limpe a busca para ver todos.')
-        : UI.empty('hourglass', 'Lista de espera vazia', 'Guarde aqui quem pediu uma vaga e ainda não tem horário. Quando abrir uma vaga, é só chamar pelo WhatsApp.'));
+      listBox.appendChild(list.length ? UI.empty('search', 'Ninguém por aqui', null)
+        : UI.empty('hourglass', 'Lista de espera vazia', null));
       return box;
     }
     function drawRows() { UI.clear(listBox); sorted().forEach(function (w) { listBox.appendChild(card(w)); }); }

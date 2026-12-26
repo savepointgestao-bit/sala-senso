@@ -81,7 +81,7 @@
           holder.appendChild(h('div', { class: 'group' }, p.items.map(itemRow)));
         });
         holder.appendChild(reviewsBox());
-        holder.appendChild(h('p', { class: 'small muted' }, 'A nota junta o consultório (60%) e você (40%). ' +
+        holder.appendChild(h('p', { class: 'small muted' }, 
           (rep.limits.daily || rep.limits.weekly ? 'Limite de atendimentos: ' + [rep.limits.daily ? rep.limits.daily + ' por dia' : null, rep.limits.weekly ? rep.limits.weekly + ' por semana' : null].filter(Boolean).join(' e ') + '.'
             : 'O limite de atendimentos ainda não foi definido.')));
       }).catch(function (e) {

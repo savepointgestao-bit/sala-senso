@@ -21,7 +21,7 @@
       h('div', { class: 'sos-head' }, h('span', { class: 'ico-box' }, UI.svg('shield-alert', 22)),
         h('div', null, h('h2', { class: 'mb0' }, 'Em perigo agora?'), h('p', { class: 'small mb0' }, 'Ligue. É de graça e a ligação é na hora.'))),
       h('div', { class: 'sos-grid' },
-        call('188', 'CVV', '24 horas, apoio emocional', 'main'),
+        call('188', 'CVV', '24 horas, apoio emocional', 'sos-main'),
         call('192', 'SAMU', 'Emergência de saúde'),
         call('190', 'Polícia', 'Risco imediato')),
       psyHolder,

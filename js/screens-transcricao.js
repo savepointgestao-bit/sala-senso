@@ -205,7 +205,7 @@
     function draw(items) {
       clear(holder);
       if (!items.length) {
-        holder.appendChild(UI.empty('mic', 'Nenhuma transcrição ainda', 'Grave uma consulta ou anotação no app e o texto aparece aqui.'));
+        holder.appendChild(UI.empty('mic', 'Nenhuma transcrição ainda', null));
       } else {
         holder.appendChild(h('div', { class: 'panel tr-list' }, items.map(row)));
       }
@@ -311,7 +311,6 @@
           return box;
         }
         if (!d.record_id) {
-          box.appendChild(h('p', { class: 'muted' }, 'Ligue esta anotação a um paciente para gerar o resumo da sessão.'));
           return box;
         }
         box.appendChild(h('p', { class: 'muted' }, 'Escrito por IA. Nada vale até você revisar e aprovar na ficha.'));
@@ -374,8 +373,8 @@
       } });
       say(!!(st && st.on));
       body.appendChild(h('div', null,
-        UI.notice('info', 'Quando a transcrição de uma consulta ou de uma anotação ficar pronta, o Senso escreve o resumo sozinho, mesmo com o app fechado. Ele cai na ficha do paciente como rascunho e você recebe um aviso.'),
-        h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Escrever o resumo sozinho'), h('span', { class: 's' }, 'Você pode desligar quando quiser.')), t.el),
+        null,
+        h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Escrever o resumo sozinho'), null), t.el),
         status,
         h('div', { class: 'group-title' }, 'O que vem no resumo'),
         h('ul', { class: 'small' },
@@ -385,7 +384,7 @@
           h('li', null, 'O que esperar na próxima sessão.')),
         h('p', { class: 'small muted' }, 'Escrito por IA, em teste. Nada vale até você revisar e aprovar na ficha. Confira sempre quem falou o quê.'),
         h('p', { class: 'small muted' }, 'O texto da transcrição vai para a Anthropic (empresa do Claude) só para escrever o resumo. O áudio e o cadastro do paciente não vão; nomes ditos na conversa seguem no texto.'),
-        h('p', { class: 'small muted' }, 'Só entram gravações ligadas a um paciente. Limite de 20 resumos por hora, o mesmo do botão.')));
+        null));
     }).catch(function (e) { Diag.error('resumo-automatico-ler', e); clear(body); body.appendChild(UI.notice('bad', draftErr(e))); });
     return sh;
   };
@@ -403,7 +402,7 @@
       fbOpen = true;
       var sh;
       var stars = UI.stars({ label: 'Nota do resumo', size: 34 });
-      var why = UI.field({ label: 'Por que essa nota?', type: 'textarea', optional: true, rows: 3, maxlength: 1000, hint: 'O que faltou, o que sobrou ou o que errou. Não escreva o nome nem dados do paciente.' });
+      var why = UI.field({ label: 'Por que essa nota?', type: 'textarea', optional: true, rows: 3, maxlength: 1000 });
       var general = h('div', { 'aria-live': 'polite' });
       var send = UI.button('Enviar', { type: 'submit' });
       var later = UI.button('Agora não', { variant: 'ghost', onclick: function () { sh.close('skip'); } });

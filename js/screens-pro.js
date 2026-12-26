@@ -47,7 +47,7 @@
     var gName = UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120, value: rec ? rec.guardian_name || '' : (prefill.guardian_name || '') });
     var gPhone = UI.phoneField({ label: 'Celular do responsável', required: true, value: rec ? rec.guardian_phone || '' : (prefill.guardian_phone || '') });
     var minorBox = h('div', { class: 'hide minor-box' },
-      UI.notice('info', h('span', null, h('b', null, 'Menor de 18 anos. '), 'Guarde o contato de um responsável. Depois, na ficha, registre que ele(a) autorizou o atendimento.')), gName.el, gPhone.el);
+      UI.notice('info', h('span', null, h('b', null, 'Menor de 18 anos.'))), gName.el, gPhone.el);
     function isMinor() { var a = UI.ageFrom(birth.value()); return a !== null && a >= 0 && a < 18; }
     function checkAge() { minorBox.classList.toggle('hide', !isMinor()); }
     birth.input.addEventListener('input', checkAge); birth.input.addEventListener('change', checkAge);
@@ -86,8 +86,8 @@
         general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora. Tente de novo.')));
       });
     } },
-      linked ? UI.notice('info', 'Nome, e-mail e celular vêm da conta do paciente e só ele(a) altera. Aqui você completa a data de nascimento e o responsável.')
-        : (isNew ? UI.notice('info', 'Como é você quem está cadastrando, o cadastro já nasce confirmado.') : null),
+      linked ? null
+        : (isNew ? null : null),
       name.el, email.el, phone.el, birth.el, minorBox, general, btn);
     sh = UI.sheet({ title: isNew ? 'Novo paciente' : 'Editar cadastro', content: form, focus: isNew ? name.input : null });
     return sh;
@@ -132,7 +132,7 @@
     var node = S.shell(ctx, 'pacientes', [UI.pageHead('Pacientes', null, okPro ? newBtn : null), holder]);
     if (!okPro) {
       holder.appendChild(S.crpNotice(pro.verification));
-      holder.appendChild(UI.empty('lock', 'Libera quando o seu CRP for confirmado', 'Enquanto isso, você pode explorar o resto do Senso.'));
+      holder.appendChild(UI.empty('lock', 'Libera quando o seu CRP for confirmado', null));
       return node;
     }
     var all = [], births = [], reqs = [], wait = [], transfers = { incoming: [], outgoing: [] }, filter = FILTERS.some(function (f) { return f[0] === (q && q.f); }) || (q && q.f) === 'wait' ? q.f : 'all', term = '';
@@ -211,7 +211,7 @@
       if (trBox) holder.appendChild(trBox);
       if (rqBox) holder.appendChild(rqBox);
       if (!all.length) {
-        holder.appendChild(UI.empty('users', 'Nenhum paciente ainda', 'Cadastre quem você atende, ou mande o seu link de cadastro para a pessoa criar a própria conta e pedir para ser seu paciente.',
+        holder.appendChild(UI.empty('users', 'Nenhum paciente ainda', null,
           h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn auto', onclick: function () { S.patientSheet(null, function (id) { go('#/pacientes/' + id); }); } }, UI.svg('user-plus', 18), 'Cadastrar paciente'),
             h('a', { class: 'btn ghost auto', href: '#/inicio' }, UI.svg('link', 18), 'Ver meu link'))));
         return;
@@ -330,8 +330,7 @@
             out.appendChild(UI.notice(r && r.error === 'already_linked' ? 'info' : 'warn', S.linkError(r && r.error)));
           }).catch(function (e) { UI.busy(btn, false); Diag.error('vincular-celular', e); out.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível vincular agora. Tente de novo.'))); });
         } });
-        box.appendChild(h('p', { class: 'small muted' }, R.phone ? 'Procuramos uma conta de paciente com o celular do cadastro, ' + UI.formatPhone(R.phone) + '. A pessoa recebe o pedido e aceita.'
-          : 'Este cadastro não tem celular. Edite o cadastro e coloque o celular para vincular.'));
+        if (!R.phone) box.appendChild(h('p', { class: 'small muted' }, 'Este cadastro não tem celular.'));
         if (R.phone) box.appendChild(btn);
         box.appendChild(out);
       }
@@ -343,7 +342,6 @@
         var url = S.invite.url(st.code);
         var msg = 'Olá, ' + UI.firstName(R.full_name) + '! Aqui está o meu link para você criar a sua conta no Senso e pedir para ser meu paciente: ' + url;
         var wa = UI.waLink(R.phone, msg);
-        linkBox.appendChild(h('p', { class: 'small muted' }, 'A pessoa cria a conta pelo link e faz um pedido. Você aceita em Pacientes, e a conta se junta a este cadastro.'));
         linkBox.appendChild(h('div', { class: 'btn-row' },
           UI.button('Copiar link', { icon: 'copy', variant: 'ghost', onclick: function () { UI.copyText(url).then(function () { UI.toast('Link copiado.', 'circle-check'); }, function () { UI.toast('Não deu para copiar.'); }); } }),
           wa ? h('a', { class: 'btn ghost', href: wa, target: '_blank', rel: 'noopener' }, UI.svg('message-circle', 18), 'Enviar pelo WhatsApp') : null));
@@ -364,7 +362,7 @@
         box.appendChild(UI.notice('warn', h('span', null, h('b', null, 'Encaminhamento enviado. '), 'Esperando ' + X.transfer.to_name + ' (CRP ' + X.transfer.to_crp_region + '/' + X.transfer.to_crp_number + ') aceitar. ', cancel)));
         return box;
       }
-      box.appendChild(h('p', { class: 'muted' }, 'Encaminhe o cadastro para um colega pelo CRP. Prontuário, financeiro e diário não passam.'));
+      box.appendChild(h('p', { class: 'small muted' }, 'Prontuário, financeiro e diário não passam.'));
       box.appendChild(h('button', { type: 'button', class: 'btn ghost auto', onclick: function () { S.transferSheet(R, load); } }, UI.svg('arrow-right', 18), 'Transferir para outro psicólogo(a)'));
       return box;
     }
@@ -373,7 +371,7 @@
       var m = R.mood;
       clear(box);
       if (!m || !m.days_with_record) {
-        box.appendChild(UI.empty('smile', 'Sem registros de humor no período', 'Quando o paciente registrar o humor no diário, o calendário e os gráficos aparecem aqui.'));
+        box.appendChild(UI.empty('smile', 'Sem registros de humor no período', null));
         return;
       }
       var stats = [stat(Charts.fmt1(m.avg_mood) + '/5', 'Humor médio'),
@@ -413,7 +411,6 @@
           .catch(function (e) { moodBox.removeAttribute('aria-busy'); Diag.error('periodo', e); UI.toast(UI.errorText(e)); });
       } });
       box.appendChild(h('div', { class: 'sec-title' }, h('h2', null, 'Acompanhamento do humor'), seg.el));
-      box.appendChild(h('p', { class: 'small muted' }, 'Você vê humor, energia e ansiedade. O texto do diário só aparece quando o paciente compartilha (aba Diário).'));
       moodSection(moodBox);
       box.appendChild(moodBox);
       return box;
@@ -422,12 +419,11 @@
     /* ------ diário compartilhado */
     function diaryPanel() {
       var box = h('div', null, UI.loading());
-      if (!R.linked) { clear(box); box.appendChild(UI.empty('notebook-pen', 'Sem conta, sem diário', 'O diário aparece quando o paciente cria a conta e compartilha.')); return box; }
+      if (!R.linked) { clear(box); box.appendChild(UI.empty('notebook-pen', 'Sem conta, sem diário', null)); return box; }
       if (!R.consent) { clear(box); box.appendChild(UI.notice('info', 'Esse paciente não autorizou o diário.')); return box; }
       API.pro.sharedEntries(id, 90).then(function (list) {
         clear(box);
-        box.appendChild(UI.notice('info', 'Aqui ficam só os textos que o paciente escolheu compartilhar com você, dos últimos 90 dias.'));
-        if (!list.length) { box.appendChild(UI.empty('lock', 'Nenhum texto compartilhado ainda', 'O diário é do paciente. Quando ele(a) compartilhar um registro, ele aparece aqui.')); return; }
+        if (!list.length) { box.appendChild(UI.empty('lock', 'Nenhum texto compartilhado ainda', null)); return; }
         list.forEach(function (e) {
           var vals = [];
           if (e.mood != null) vals.push(h('span', { class: 'val' }, 'Humor ', h('b', null, e.mood + '/5')));
@@ -452,7 +448,7 @@
       if (s.last) lines.push(h('li', null, 'Última realizada: ', h('b', null, UI.dt.whenLabel(s.last))));
       if (lines.length) box.appendChild(h('ul', { class: 'plain-list mb16' }, lines));
       if (!s.recent.length) {
-        box.appendChild(UI.empty('calendar-plus', 'Nenhuma consulta ainda', 'Marque a primeira consulta deste paciente.',
+        box.appendChild(UI.empty('calendar-plus', 'Nenhuma consulta ainda', null,
           h('button', { type: 'button', class: 'btn auto', onclick: function () { S.newAppointmentSheet({ record: { id: R.record_id, name: R.full_name }, onDone: load }); } }, 'Marcar consulta')));
         return box;
       }
@@ -493,7 +489,7 @@
         gkv.appendChild(h('dt', null, 'Celular')); gkv.appendChild(h('dd', null, R.guardian_phone ? UI.formatPhone(R.guardian_phone) : 'Não informado'));
         box.appendChild(h('section', { class: 'card' }, h('h2', null, 'Responsável'), UI.notice('info', 'Menores de 18 anos podem usar o Senso, mas o atendimento envolve o responsável. Confirme com ele(a) antes de atender e registre aqui.'),
           gkv, gwa ? h('div', { class: 'btn-row mt16' }, h('a', { class: 'btn ghost auto', href: gwa, target: '_blank', rel: 'noopener' }, UI.svg('message-circle', 18), 'Falar com o responsável')) : null,
-          h('div', { class: 'item flat mt16' }, h('span', null, h('span', { class: 't' }, 'Autorização do responsável'), h('span', { class: 's' }, 'Marque quando ele(a) autorizar.')), auth.el)));
+          h('div', { class: 'item flat mt16' }, h('span', null, h('span', { class: 't' }, 'Autorização do responsável'), null), auth.el)));
       }
       if (!R.transferred_at) {
         /* alta e excluir (30/11) */
@@ -552,7 +548,7 @@
           });
         } });
         say(st);
-        box.appendChild(h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Lembrete automático'), h('span', { class: 's' }, 'Só o dia e a hora, sem o seu nome. A chave geral fica em Conta, Atendimento.')), t.el));
+        box.appendChild(h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Lembrete automático'), null), t.el));
         box.appendChild(info);
       }).catch(function (e) { Diag.error('wa-paciente', e); while (box.childNodes.length > 1) box.removeChild(box.lastChild); box.appendChild(UI.notice('bad', 'Não foi possível carregar agora.')); });
       return box;

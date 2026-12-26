@@ -124,7 +124,7 @@
     function draw(items) {
       clear(holder);
       if (!items.length) {
-        holder.appendChild(h('div', { class: 'card' }, h('p', { class: 'mb0' }, 'Nenhum paciente com conta vinculada ainda. Quando alguém criar a conta pelo seu link, o nível e o check-in aparecem aqui.')));
+        holder.appendChild(h('div', { class: 'card' }, null));
         return;
       }
       var sorted = items.slice().sort(function (a, b) { return (attention(a) - attention(b)) || String(a.full_name).localeCompare(String(b.full_name), 'pt-BR'); });
@@ -152,8 +152,7 @@
     try { var ate = +localStorage.getItem(TIP) || 0; if (ate > Date.now()) return null; } catch (e) { /* sem armazenamento: o aviso aparece sempre */ }
     var box = h('div', { class: 'cta-card tip', role: 'region', 'aria-label': 'Recomendação de segurança' },
       h('span', { class: 'ico-box' }, UI.svg('shield-check', 22)),
-      h('div', { class: 'grow' }, h('div', { class: 't' }, 'Proteja sua conta com a verificação em duas etapas'),
-        h('div', { class: 's' }, 'É opcional, mas recomendamos: você cuida de dados de saúde. Leva 1 minuto.')),
+      h('div', { class: 'grow' }, h('div', { class: 't' }, 'Proteja sua conta com a verificação em duas etapas')),
       h('div', { class: 'tip-actions' },
         h('a', { class: 'btn auto sm', href: '#/ativar-2fa' }, 'Ativar'),
         h('button', { type: 'button', class: 'linkbtn small', onclick: function () {
@@ -165,7 +164,7 @@
 
   /* CRP ainda nao verificado NAO impede o uso da conta; so trava o que depende da conferencia (pacientes no portal e, no app, recibos e documentos). */
   S.crpNotice = function (ver) {
-    if (ver === 'pending') return UI.notice('warn', h('span', null, h('b', null, 'Estamos conferindo o seu CRP. '), 'Leva até 1 dia útil e avisamos por e-mail. Pacientes, agenda e recibos liberam quando o CRP for confirmado.'));
+    if (ver === 'pending') return UI.notice('warn', h('span', null, h('b', null, 'Estamos conferindo o seu CRP. '), 'Pacientes, agenda e recibos liberam quando o CRP for confirmado.'));
     if (ver === 'suspended') return UI.notice('bad', h('span', null, h('b', null, 'Acesso suspenso. '), 'Fale com o ', h('a', { href: '#/suporte' }, 'suporte'), ' para entender o motivo.'));
     return UI.notice('bad', h('span', null, h('b', null, 'Não confirmamos o seu CRP. '), 'O número não confere com o cadastro do conselho. Fale com o ', h('a', { href: '#/suporte' }, 'suporte'), ' para corrigir.'));
   };
@@ -355,7 +354,7 @@
     /* O Lab saiu da barra de baixo e mora aqui, logo depois do humor (30/11: no site ele ficava escondido no fim da página) */
     function labRow() {
       return h('a', { class: 'cta-card lab-cta', href: '#/lab' }, h('span', { class: 'ico-box' }, UI.svg('flask-conical', 22)),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, 'Lab'), h('div', { class: 's' }, 'Games, relaxar, emoções e hábitos. Só seu.')),
+        h('div', { class: 'grow' }, h('div', { class: 't' }, 'Lab')),
         h('span', { class: 'btn auto sm' }, 'Abrir'));
     }
 
@@ -366,7 +365,7 @@
       apptStrips().forEach(function (n) { holder.appendChild(n); });
       if (!D.pros.length && !D.psy.length && !(D.reqs || []).length) {
         holder.appendChild(h('div', { class: 'cta-card' }, h('span', { class: 'ico-box' }, UI.svg('heart-handshake', 22)),
-          h('div', { class: 'grow' }, h('div', { class: 't' }, 'Seu psicólogo(a) vincula você'), h('div', { class: 's' }, 'Pelo celular da sua conta ou pelo link que ele(a) mandou.')),
+          h('div', { class: 'grow' }, h('div', { class: 't' }, 'Seu psicólogo(a) vincula você')),
           h('a', { class: 'btn auto sm', href: '#/psicologo' }, 'Ver como')));
       }
       /* primeiro o que se faz todo dia (registrar como está), depois o nível */
@@ -707,7 +706,7 @@
 
     /* Conta em submenus (pedido do Luis em 26/11): na tela principal so o essencial; cada assunto abre a propria tela (#/conta/<secao>). */
     var modo = ctx.admin ? h('div', { class: 'mode-card' }, h('div', { class: 'group-title' }, 'Modo de teste (só a sua conta vê)'),
-      h('p', { class: 'small muted mb8' }, 'Veja o portal como Administrador, Psicólogo(a) ou Paciente. No modo Paciente a conta vira de paciente de verdade, e o app do celular avisa até você voltar para Psicólogo(a) ou Administrador.'),
+      null,
       S.modeSwitch(ctx, false)) : null;
     var SECOES = {
       dados: ['Meus dados', function () { return [dados]; }],

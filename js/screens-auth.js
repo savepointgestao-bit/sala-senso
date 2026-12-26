@@ -189,7 +189,7 @@
     var social = oauthBlock({ keep: function () { return keep.checked(); } });
     return authPage([h('h1', null, 'Entrar'), social, social ? sep('ou entre com e-mail') : null, form,
       h('p', { class: 'auth-foot' }, 'Psicólogo(a) sem conta? ', h('a', { href: '#/criar-conta/profissional' }, 'Criar conta')),
-      h('p', { class: 'small muted center' }, 'É paciente? Peça o link ao seu psicólogo(a) e crie a conta por ele.')]);
+      null]);
   };
 
   /* ---------------------------------------------------------------- escolher perfil
@@ -205,7 +205,7 @@
     var email = UI.field({ label: 'E-mail', type: 'email', autocomplete: 'email', inputmode: 'email', required: true });
     var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true });
     var cpf = UI.cpfField({ label: 'CPF', required: true });
-    var crp = UI.field({ label: 'CRP', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11, hint: 'Região e número, como na carteira.' });
+    var crp = UI.field({ label: 'CRP', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11 });
     crp.input.addEventListener('input', function () { var f = UI.formatCrp(crp.input.value); if (f !== crp.input.value) crp.input.value = f; });
     var pw = UI.field({ label: 'Senha', type: 'password', autocomplete: 'new-password', toggle: true, required: true });
     var meter = UI.strengthMeter(function () { return email.value(); });
@@ -240,7 +240,7 @@
     } },
       name.el, email.el, phone.el, cpf.el, crp.el,
       pw.el, meter.el,
-      UI.notice('info', 'Conferimos seu CRP em até 1 dia útil. Depois do primeiro acesso, recomendamos ativar a verificação em duas etapas.'),
+      null,
       S.waNotice('professional'),
       terms.el, dpa.el, general, btn);
 
@@ -252,7 +252,7 @@
   /* Conta de psicologo desativada pela equipe do Senso: os dados ficam guardados, mas nada abre. */
   S.accountDeactivated = function () {
     return authPage([S.statusIcon('lock', 'warn'), h('h1', null, 'Conta desativada'),
-      h('p', { class: 'lead' }, 'Sua conta foi desativada pela equipe do Senso. Seus dados continuam guardados. Para reativar, fale com o suporte.'),
+      null,
       h('div', { class: 'stack mt24' }, h('a', { class: 'btn', href: '#/suporte' }, 'Falar com o suporte'),
         UI.button('Sair', { variant: 'ghost', onclick: function () { API.signOut().then(function () { go('#/entrar'); }); } }))]);
   };
@@ -292,7 +292,7 @@
       pf.parts.identity, email.el, pw.el, meter.el, pf.parts.invite, pf.parts.consent, general, btn);
 
     var socialPat = oauthBlock({ role: 'patient' });
-    return authPage([h('h1', null, 'Cadastro de paciente'), h('p', { class: 'lead' }, 'Leva 1 minuto. Só pedimos o essencial.'), socialPat, socialPat ? sep('ou preencha com e-mail') : null, form], { back: { href: '#/entrar', text: 'Entrar' } });
+    return authPage([h('h1', null, 'Cadastro de paciente'), null, socialPat, socialPat ? sep('ou preencha com e-mail') : null, form], { back: { href: '#/entrar', text: 'Entrar' } });
   };
 
   /* ---------------------------------------------------------------- completar cadastro (depois de entrar com Google ou Microsoft) */
@@ -311,7 +311,7 @@
     /* psicologo */
     var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true });
     var cpf = UI.cpfField({ label: 'CPF', required: true });
-    var crp = UI.field({ label: 'CRP', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11, hint: 'Região e número, como na carteira.' });
+    var crp = UI.field({ label: 'CRP', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11 });
     crp.input.addEventListener('input', function () { var f = UI.formatCrp(crp.input.value); if (f !== crp.input.value) crp.input.value = f; });
     var termsPro = UI.checkbox({ label: h('span', null, 'Aceito os ', legalLink('termos-profissional', 'Termos de Uso'), ' e a ', legalLink('privacidade', 'Política de Privacidade'), '.') });
     var dpa = UI.checkbox({ label: h('span', null, 'Aceito o ', legalLink('contrato-dados', 'Contrato de Tratamento de Dados'), ', como responsável pelos dados dos meus pacientes.') });
@@ -319,7 +319,7 @@
     var pf = S.patientForm({ nameField: name, code: S.invite.get() });
 
     var proBox = h('div', { class: 'hide' }, phone.el, cpf.el, crp.el,
-      UI.notice('info', 'Conferimos seu CRP em até 1 dia útil. Depois do primeiro acesso, recomendamos ativar a verificação em duas etapas.'),
+      null,
       S.waNotice('professional'), termsPro.el, dpa.el);
     var patBox = h('div', { class: 'hide' }, pf.parts.identity, pf.parts.invite, pf.parts.consent);
     var general = h('div', { 'aria-live': 'polite' });
@@ -527,7 +527,6 @@
     }).catch(function () { /* sem WhatsApp: fica so o app */ });
     return authPage([
       h('h1', null, 'Verificação em duas etapas'),
-      h('p', { class: 'lead' }, required ? 'Obrigatória para proteger os dados dos pacientes. Leva 1 minuto.' : 'Recomendada para proteger os dados dos seus pacientes, mesmo que alguém descubra sua senha. Leva 1 minuto.'),
       pick, appBox, waBox,
       required ? h('p', { class: 'auth-foot' }, h('button', { type: 'button', class: 'linkbtn', onclick: function () { API.signOut().then(function () { go('#/entrar'); }); } }, 'Sair e fazer depois')) : null],
       required ? {} : { back: { href: '#/conta', text: 'Conta' } });
@@ -642,7 +641,7 @@
         h('p', { class: 'center mb0' }, h('button', { type: 'button', class: 'linkbtn', onclick: function () { API.signOut().then(function () { go('#/entrar'); }); } }, 'Sair')))]);
   };
   S.expiredLink = function () {
-    return authPage([statusIcon('clock', 'warn'), h('h1', null, 'Link vencido'), h('p', { class: 'lead' }, 'O link vale por pouco tempo e só funciona uma vez.'),
+    return authPage([statusIcon('clock', 'warn'), h('h1', null, 'Link vencido'), null,
       h('a', { class: 'btn', href: '#/esqueci-senha' }, 'Pedir um novo link')]);
   };
 })();

@@ -74,7 +74,7 @@
     }
     var cat = UI.field({ label: 'Assunto', type: 'select', options: CATEGORIES });
     if (q && q.categoria && CATEGORIES.some(function (c) { return c[0] === q.categoria; })) cat.input.value = q.categoria;
-    var msg = UI.field({ label: 'Mensagem', type: 'textarea', maxlength: 4000, rows: 5, hint: 'Não escreva senhas nem dados de pacientes.' });
+    var msg = UI.field({ label: 'Mensagem', type: 'textarea', maxlength: 4000, rows: 5 });
 
     var previewPre = h('dl', { class: 'diag-list' });
     var previewBox = h('details', { class: 'faq hide' }, h('summary', null, 'Ver o que será enviado'), h('div', { class: 'body' }, previewPre));
@@ -82,12 +82,11 @@
       if (!previewBox.open) return;
       UI.clear(previewPre);
       Diag.summary(Diag.report({ tela: (location.hash.split('?')[0] || '#/').slice(0, 40) })).forEach(function (r) { previewPre.appendChild(h('div', null, h('dt', null, r[0]), h('dd', null, r[1]))); });
-      previewPre.appendChild(h('p', { class: 'small muted mb0' }, 'Nada de nomes de pacientes, textos, senhas ou e-mails.'));
     });
     var tech = UI.toggle({ value: false, label: 'Incluir informações técnicas', onChange: function (v) { previewBox.classList.toggle('hide', !v); if (!v) previewBox.open = false; } });
     var techRow = h('div', { class: 'group' },
       h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('activity', 20)),
-        h('span', null, h('span', { class: 't' }, 'Incluir informações técnicas'), h('span', { class: 's' }, 'Versão, aparelho e últimos passos')), tech.el),
+        h('span', null, h('span', { class: 't' }, 'Incluir informações técnicas'), null), tech.el),
       previewBox);
     var general = h('div', { 'aria-live': 'polite' });
     var btn = UI.button('Enviar', { type: 'submit' });
@@ -115,7 +114,7 @@
         box.appendChild(h('a', { class: 'btn ghost', href: '#/inicio' }, 'Voltar ao início'));
       }).catch(function (e) { UI.busy(btn, false); Diag.error('suporte', e); general.appendChild(UI.notice('bad', ticketError(e))); });
     } }, cat.el, msg.el, techRow,
-      h('p', { class: 'group-hint mb16' }, 'Ao incluir, você autoriza o suporte a usar essas informações só para resolver este pedido.'),
+      null,
       general, btn);
     box.appendChild(form);
     return box;

@@ -287,7 +287,7 @@
       var purpose = UI.field({ label: 'Finalidade do relatório', type: 'textarea', rows: 2, cls: 'short', required: true, maxlength: 500, value: f0.purpose || '', placeholder: 'Ex.: Apresentar à escola o acompanhamento realizado.' });
       var demand = UI.field({ label: '1. Descrição da demanda', type: 'textarea', rows: 4, cls: 'mid', optional: true, maxlength: 4000, value: f0.demand != null ? f0.demand : (c.complaint || '') });
       var procedure = UI.field({ label: '2. Procedimento', type: 'textarea', rows: 4, cls: 'mid', optional: true, maxlength: 4000, value: proc });
-      var analysis = UI.field({ label: '3. Análise', type: 'textarea', rows: 6, cls: 'mid', optional: true, maxlength: 8000, value: f0.analysis || '', hint: 'Descreva a compreensão do caso de forma objetiva, sem juízos de valor e sem detalhes que não respondam à finalidade.' });
+      var analysis = UI.field({ label: '3. Análise', type: 'textarea', rows: 6, cls: 'mid', optional: true, maxlength: 8000, value: f0.analysis || '' });
       var conclusion = UI.field({ label: '4. Conclusão', type: 'textarea', rows: 4, cls: 'mid', optional: true, maxlength: 4000, value: f0.conclusion || '' });
       var date = UI.field({ label: 'Data do documento', type: 'date', required: true, min: '1900-01-01', value: f0.issue_date || UI.today() });
       var general = h('div', { 'aria-live': 'polite' }), btn = UI.button('Ver documento', { type: 'submit' });
@@ -302,7 +302,7 @@
         var f = { requester: txt(requester.value()), purpose: txt(purpose.value()), issue_date: date.value() };
         [['demand', demand], ['procedure', procedure], ['analysis', analysis], ['conclusion', conclusion]].forEach(function (p) { if (txt(p[1].value())) f[p[0]] = txt(p[1].value()); });
         sh.close('swap'); ctl.show('report', f);
-      } }, h('p', { class: 'small muted' }, 'Estrutura da Resolução CFP nº 06/2019: identificação, demanda, procedimento, análise e conclusão. Inclua só o necessário para a finalidade (princípio do mínimo necessário).'),
+      } }, null,
         requester.el, purpose.el, demand.el, procedure.el, analysis.el, conclusion.el, date.el, general, btn));
     });
     return sh;
@@ -478,7 +478,7 @@
     }
     function drawSaved() {
       clear(savedBox);
-      if (!saved.length) { savedBox.appendChild(UI.empty('files', 'Nenhuma cópia guardada', 'Use "Guardar cópia na ficha" ao gerar um documento.')); return; }
+      if (!saved.length) { savedBox.appendChild(UI.empty('files', 'Nenhuma cópia guardada', null)); return; }
       savedBox.appendChild(h('div', { class: 'group' }, saved.map(function (d) {
         var t = d.data.type;
         return h('button', { type: 'button', class: 'item', onclick: function () {

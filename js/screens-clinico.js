@@ -106,7 +106,7 @@
         general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora. Tente de novo.')));
       });
     } },
-      h('p', { class: 'muted' }, 'Nas últimas 2 semanas, com que frequência o paciente foi incomodado por cada problema abaixo? Ele pode responder na sua frente, ou você lê e marca.'),
+      null,
       qs.map(function (q) { return q.el; }), diff.el, h('div', { class: 'grid2' }, date.el, h('div')), notes.el,
       h('p', { class: 'small muted' }, C.SCALE_DISCLAIMER), total, general, btn);
     sh = UI.sheet({ title: sc.title, wide: true, content: form, focus: qs[0].el.querySelector('input') });
@@ -162,7 +162,7 @@
     function draw() {
       clear(body);
       if (!docs.length) {
-        body.appendChild(UI.empty('clipboard-list', 'Nenhuma escala aplicada', 'PHQ-9 acompanha sintomas depressivos e GAD-7, a ansiedade. Aplique de tempos em tempos para ver a evolução.'));
+        body.appendChild(UI.empty('clipboard-list', 'Nenhuma escala aplicada', null));
         return;
       }
       ['phq9', 'gad7'].forEach(function (k) {
@@ -248,7 +248,7 @@
       UI.notice('info', 'Registro do que o paciente informa usar. Não é receita nem prescrição.'),
       name.el, h('div', { class: 'grid2' }, dose.el, freq.el), reason.el, presc.el, h('div', { class: 'grid2' }, start.el, status.el), end.el, notes.el,
       hist.length ? h('div', { class: 'hist-box' }, h('h3', null, 'Histórico de doses'), h('ul', null, hist.map(function (x) { return h('li', null, C.medHistLine(x)); }))) : null,
-      doc ? h('p', { class: 'small muted' }, 'Ao mudar a dose ou como usa, o Senso guarda a anterior no histórico.') : null,
+      doc ? null : null,
       general, btn,
       doc ? h('button', { type: 'button', class: 'btn ghost danger-link mt8', onclick: function () {
         confirmDelete(sh, { id: doc.id, title: 'Apagar este medicamento?', text: 'O registro e o histórico somem para sempre. Se o paciente só parou de usar, mude a situação para "Suspenso".', done: 'Medicamento apagado.', tag: 'apagar-medicamento', after: reload }, function () { medForm(R, doc, reload); });
@@ -272,7 +272,7 @@
     function draw() {
       clear(body);
       body.appendChild(h('p', { class: 'small muted' }, 'Registro do que o paciente informa usar. Não é receita nem prescrição.'));
-      if (!docs.length) { body.appendChild(UI.empty('pill', 'Nenhum medicamento registrado', 'Anote o que o paciente usa, com dose e quem prescreveu. Mudanças de dose ficam no histórico.')); return; }
+      if (!docs.length) { body.appendChild(UI.empty('pill', 'Nenhum medicamento registrado', null)); return; }
       var sorted = docs.slice().sort(function (a, b) { return C.medTitle(a).toLowerCase() < C.medTitle(b).toLowerCase() ? -1 : 1; });
       var use = sorted.filter(C.medInUse), stopped = sorted.filter(function (m) { return !C.medInUse(m); });
       if (use.length) body.appendChild(h('div', { class: 'group' }, use.map(row)));
@@ -551,7 +551,7 @@
     }
     function draw() {
       clear(body);
-      if (!docs.length) { body.appendChild(UI.empty('list-checks', 'Nenhum plano de rotina', 'Monte com o paciente tarefas para a semana (sono, ativação, ansiedade...) e envie pelo WhatsApp ou imprima.')); return; }
+      if (!docs.length) { body.appendChild(UI.empty('list-checks', 'Nenhum plano de rotina', null)); return; }
       var sorted = sortDesc(docs), act = sorted.filter(C.planActive), done = sorted.filter(function (p) { return !C.planActive(p); });
       if (act.length) body.appendChild(h('div', { class: 'group' }, act.map(row)));
       if (done.length) { body.appendChild(h('h3', { class: 'mt16' }, 'Concluídos')); body.appendChild(h('div', { class: 'group' }, done.map(row))); }
@@ -569,7 +569,6 @@
   /* ================================================================ aba Clínico */
   S.clinicalPanel = function (ctx, R, F) {
     var box = h('div');
-    box.appendChild(h('p', { class: 'small muted' }, 'O que você registra aqui fica cifrado e só você lê. Não vai para o paciente nem para colegas.'));
     box.appendChild(scalesCard(R).el);
     box.appendChild(medsCard(R).el);
     box.appendChild(plansCard(R, F).el);

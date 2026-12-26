@@ -235,12 +235,12 @@
       var method = UI.field({ label: 'Forma de pagamento', type: 'select', options: [['', 'Não informada']].concat(C.PAY_METHODS), value: pay ? (pay.method || '') : 'pix' });
       var date = UI.field({ label: 'Data do pagamento', type: 'date', required: true, max: today, min: '2000-01-01', value: pay ? pay.paid_on : today });
       /* data da sessão (14/12): para lançar sessões antigas e montar o histórico; pagamento de uma consulta usa a data dela */
-      var sessDay = UI.field({ label: 'Data da sessão', type: 'date', optional: true, min: '2000-01-01', value: pay ? (pay.session_on || '') : today, hint: 'Pode ser uma data antiga, para registrar o histórico.' });
+      var sessDay = UI.field({ label: 'Data da sessão', type: 'date', optional: true, min: '2000-01-01', value: pay ? (pay.session_on || '') : today });
       var note = UI.field({ label: 'Observação', optional: true, maxlength: 200, value: pay ? pay.note || '' : '' });
       if (liveReceipt) { amount.input.disabled = true; date.input.disabled = true; }
       var receipt = pay ? null : UI.checkbox({ label: 'Emitir recibo deste pagamento', sw: true });
       var rf = receiptFields({ ben: true });
-      var rbox = h('div', { class: 'hide' }, h('p', { class: 'small muted' }, 'Confira os dados do recibo. Eles vêm da ficha do paciente.'), rf.el);
+      var rbox = h('div', { class: 'hide' }, null, rf.el);
       if (receipt) receipt.input.addEventListener('change', function () { rbox.classList.toggle('hide', !receipt.checked()); });
       var general = h('div', { 'aria-live': 'polite' });
       var btn = UI.button(pay ? 'Salvar' : 'Registrar pagamento', { type: 'submit' });
@@ -309,7 +309,7 @@
       } },
         who ? who.el : h('p', { class: 'lead mb16' }, rec.name || ''),
         liveReceipt ? UI.notice('info', 'Esse pagamento tem recibo. Para mudar o valor ou a data, cancele o recibo antes.') : null,
-        byAppt ? UI.notice('info', 'Pagamento de uma consulta específica.') : null,
+        byAppt ? null : null,
         apptSel.el, h('div', { class: 'grid2' }, amount.el, date.el), sessDay.el, sessions.el, priceNote, method.el, note.el,
         receipt ? receipt.el : null, rbox, general, btn);
       body.appendChild(form);
@@ -413,7 +413,7 @@
             saveCsv('senso-recebido-' + month + '.csv', rows);
           } }) : null);
         box.appendChild(acts);
-        if (!list.length) { box.appendChild(UI.empty('wallet', 'Nenhum pagamento em ' + T.MONTHS[+month.slice(5, 7) - 1], 'Quando você registrar um pagamento, ele aparece aqui e entra no total do mês.')); return; }
+        if (!list.length) { box.appendChild(UI.empty('wallet', 'Nenhum pagamento em ' + T.MONTHS[+month.slice(5, 7) - 1], null)); return; }
         box.appendChild(h('div', { class: 'group' }, list.map(function (p) { return payRow(p, { name: true, onClick: function () { S.paymentSheet({ payment: p, record: { id: p.record_id, name: p.name }, onDone: load }); } }); })));
         if (SM.by_method.length) {
           box.appendChild(h('section', { class: 'card mt16' }, h('h2', null, 'Como você recebeu'),
@@ -519,7 +519,7 @@
       var box = h('div', null, UI.loading()), from = shiftYm(thisMonth, -11) + '-01', to = monthRange(thisMonth)[1];
       fin().payments(from, to).then(function (all) {
         clear(box);
-        if (!all.length) { box.appendChild(UI.empty('wallet', 'Nenhum pagamento nos últimos 12 meses', '')); return; }
+        if (!all.length) { box.appendChild(UI.empty('wallet', 'Nenhum pagamento nos últimos 12 meses', null)); return; }
         all = all.slice().sort(function (a, b) { return a.paid_on < b.paid_on ? 1 : -1; });
         var q = UI.field({ label: 'Buscar paciente', type: 'search', optional: true, placeholder: 'Nome do paciente' });
         var out = h('div', { 'aria-live': 'polite' });
@@ -559,7 +559,7 @@
               return [UI.fmtDate(e.paid_on), csvText(e.description), C.categoryLabel(e.category), csvMoney(e.amount_cents)];
             })));
           } }) : null));
-        if (!list.length) { box.appendChild(UI.empty('trending-down', 'Nenhuma despesa em ' + T.MONTHS[+month.slice(5, 7) - 1], 'Registre aluguel, material, supervisão e o que mais sair do seu bolso para ver o resultado do mês.')); return; }
+        if (!list.length) { box.appendChild(UI.empty('trending-down', 'Nenhuma despesa em ' + T.MONTHS[+month.slice(5, 7) - 1], null)); return; }
         box.appendChild(h('div', { class: 'group' }, list.map(function (e) {
           return h('button', { type: 'button', class: 'item', onclick: function () { S.expenseSheet({ expense: e, onDone: load }); } },
             h('span', { class: 'ico-box' }, UI.svg('trending-down', 20)),
@@ -688,7 +688,7 @@
             .catch(function (e) { UI.busy(b, false); Diag.error('extrato', e); UI.toast(UI.errorText(e)); });
         } }));
       box.appendChild(acts);
-      if (!D.payments.length) box.appendChild(UI.empty('wallet', 'Nenhum pagamento registrado', 'Registre o primeiro pagamento deste paciente. Se ele pagar vários de uma vez, informe quantas sessões o valor cobre.'));
+      if (!D.payments.length) box.appendChild(UI.empty('wallet', 'Nenhum pagamento registrado', null));
       else {
         box.appendChild(h('div', { class: 'group-title' }, 'Pagamentos'));
         box.appendChild(h('div', { class: 'group' }, D.payments.map(function (p) {
@@ -702,7 +702,7 @@
             h('span', { class: 'grow' }, h('span', { class: 't' }, UI.fmtDate(T.dayOf(s.starts_at)) + ' às ' + T.hmOf(s.starts_at)), h('span', { class: 's' }, (SESSION_WORD[s.status] || s.status) + (s.price_cents ? ' · ' + money(s.price_cents) : ''))),
             h('span', { class: 'badge ' + (s.payment_status === 'paid' ? 'ok' : (s.payment_status === 'pending' ? 'warn' : '')) }, PAY_WORD[s.payment_status] || ''));
         })));
-        if (D.sessions.length > 12) box.appendChild(h('p', { class: 'small muted' }, 'Mostrando as 12 mais recentes. O extrato em PDF traz todas.'));
+        if (D.sessions.length > 12) box.appendChild(h('p', { class: 'small muted' }, 'Mostrando as 12 mais recentes.'));
       }
     }
     load();

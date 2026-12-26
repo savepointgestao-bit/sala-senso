@@ -69,7 +69,6 @@
       box.appendChild(edit);
       return [box];
     }
-    box.appendChild(h('p', { class: 'small muted' }, 'Só você vê estes dados. Ficam cifrados.'));
     [['Identificação', ident], ['Responsável e emergência', resp], ['Atendimento', care], ['Clínico', clin]].forEach(function (s) {
       if (!s[1]) return;
       box.appendChild(h('div', { class: 'group-title' }, s[0]));
@@ -143,7 +142,7 @@
 
     function section(title, nodes) { return [h('div', { class: 'group-title' }, title)].concat(nodes); }
     var respNodes = minor
-      ? [UI.notice('info', 'Nome e celular do responsável deste menor ficam no cadastro. Aqui você completa parentesco e CPF.'), h('div', { class: 'grid2' }, rKin.el, rCpf.el)]
+      ? [null, h('div', { class: 'grid2' }, rKin.el, rCpf.el)]
       : [h('div', { class: 'grid2' }, rName.el, rKin.el, rCpf.el, rPhone.el)];
 
     var form = h('form', { novalidate: true, onsubmit: function (ev) {
@@ -236,7 +235,7 @@
           .then(function () { sh.close('done'); UI.toast('Dados salvos.', 'circle-check'); if (onSaved) onSaved(); })
           .catch(function (e) { UI.busy(btn, false); Diag.error('dados-profissionais', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora. Tente de novo.'))); });
       } },
-        UI.notice('info', 'Estes dados aparecem nos recibos e nos documentos que você emitir. Nome e CRP vêm da sua conta: ' + st.name + ', CRP ' + st.crp + '.'),
+        null,
         doc.el, address.el, city.el, foot.el, auto.el,
         h('div', { class: 'group-title' }, 'Assinatura'), sigBox, sigErr, h('div', { class: 'btn-row' }, pick, drop), file,
         general, btn);

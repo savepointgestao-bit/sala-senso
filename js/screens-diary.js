@@ -29,7 +29,7 @@
     return h('section', { 'aria-label': 'Molduras' },
       h('div', { class: 'group-title' }, 'Molduras da sua foto'),
       h('ul', { class: 'shelf plain-list' }, items),
-      h('p', { class: 'group-hint' }, 'A moldura cresce com o seu nível. Seu psicólogo(a) vinculado(a) vê a mesma moldura.'),
+      null,
       API.mode === 'demo' ? h('p', { class: 'group-hint' }, 'Modo demonstração: ', h('button', { type: 'button', class: 'linkbtn', onclick: function () {
         Promise.resolve(API.demoGrantXp(10)).then(function () { window.dispatchEvent(new Event('hashchange')); });
       } }, 'simular mais 10 XP'), ' para ver as molduras e conquistas sem esperar semanas.') : null);
@@ -162,7 +162,7 @@
         : names + ' já vê o seu humor, a energia e a ansiedade. Compartilhando, ' + where + ' também passa a ler o texto e as emoções dos seus próximos registros.';
       sh = UI.sheet({ title: 'Compartilhar com ' + names + '?', onClose: done, focus: null, content: [
         h('p', { class: 'mt0' }, text),
-        h('p', { class: 'small muted' }, 'Dizendo sim, os próximos registros também são compartilhados, sem perguntar. Você muda isso quando quiser.'),
+        null,
         general, h('div', { class: 'stack-btns' }, yes, later), h('div', { class: 'center' }, never)] });
     });
   };
@@ -198,7 +198,7 @@
         .catch(function (err) { UI.busy(save, false); Diag.error('humor-popup', err); general.appendChild(UI.notice('bad', saveError(err))); });
     } },
       slider.el,
-      body.el, general, save);
+      body.el, UI.micButton({ onText: function (t) { UI.appendSpoken(body.input, t); } }), general, save);
     sh = UI.sheet({ title: 'Como você está?', content: form, focus: body.input });
     return sh;
   };
@@ -216,8 +216,7 @@
     });
     return h('section', { class: 'checkin' }, h('h2', null, 'Como você está agora?'), slider.el, h('div', { class: 'mt16' }, btn),
       chips.length ? h('div', { class: 'slots mt16', 'aria-label': 'Registros de hoje' }, chips) : null,
-      t.n ? h('p', { class: 'day-avg' }, 'Humor do dia: ', h('b', null, fmt1(t.avg) + '/5'), t.n > 1 ? ' (média de ' + t.n + ' registros)' : '') : null,
-      h('p', { class: 'hint-line' }, UI.svg('eye', 14), 'Seu psicólogo(a) vinculado(a) vê o humor. O texto só se você compartilhar.'));
+      t.n ? h('p', { class: 'day-avg' }, 'Humor do dia: ', h('b', null, fmt1(t.avg) + '/5'), t.n > 1 ? ' (média de ' + t.n + ' registros)' : '') : null);
   };
 
   /* ---------------------------------------------------------------- diario: lista */
@@ -278,13 +277,12 @@
       calBox.appendChild(UI.loading());
       API.diary.moodDays(366).then(function (days) {
         clear(calBox);
-        if (!days.length) { calBox.appendChild(UI.empty('calendar-days', 'Sem registros de humor ainda', 'Quando você registrar o humor, ele aparece aqui no calendário.')); return; }
+        if (!days.length) { calBox.appendChild(UI.empty('calendar-days', 'Sem registros de humor ainda', null)); return; }
         var series = days.slice().reverse().map(function (d) { return { date: d.date, mood: d.mood }; });
         var last = series.slice(-30);
         calBox.appendChild(h('div', { class: 'card' }, Charts.calendar(days, { min: series[0].date })));
         calBox.appendChild(h('div', { class: 'group-title' }, 'Últimos 30 dias'));
         calBox.appendChild(h('div', { class: 'card' }, Charts.line(series.filter(function (d) { return d.date >= last[0].date; }), { from: UI.dt.addDays(UI.dt.today(), -29), to: UI.dt.today() })));
-        calBox.appendChild(h('p', { class: 'group-hint' }, 'Em dias com mais de um registro, o humor do dia é a média.'));
       }).catch(function (e) { Diag.error('diario-calendario', e); clear(calBox); calBox.appendChild(UI.notice('bad', 'Não foi possível carregar o calendário agora.')); });
     }
 
@@ -368,11 +366,10 @@
       var shareOn = entry ? sharedWithAny(shares, entry.id) : false, shareTouched = false;
       var shareSw = pros.length && entry ? UI.toggle({ value: shareOn, label: 'Compartilhar o texto com meu psicólogo(a)', onChange: function (v) { shareOn = v; shareTouched = true; } }) : null;
       var shareRow = shareSw ? h('div', { class: 'group share-group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('share-2', 20)),
-        h('span', null, h('span', { class: 't' }, 'Compartilhar o texto com ' + pros.map(function (p) { return p.name; }).join(' e ')), h('span', { class: 's' }, 'O humor ele(a) já vê. O texto só aparece se você ligar aqui.')), shareSw.el)) : null;
+        h('span', null, h('span', { class: 't' }, 'Compartilhar o texto com ' + pros.map(function (p) { return p.name; }).join(' e ')), null), shareSw.el)) : null;
       var askNames = pros.filter(function (p) { return p.mode === 'ask'; }).map(function (p) { return p.name; }).join(' e ');
       var alwaysNames = pros.filter(function (p) { return p.mode === 'always'; }).map(function (p) { return p.name; }).join(' e ');
-      var shareHint = !entry && askNames ? h('p', { class: 'hint-line' }, UI.svg('share-2', 14), 'Ao salvar, perguntamos se você quer compartilhar com ' + askNames + '.')
-        : (!entry && alwaysNames ? h('p', { class: 'hint-line' }, UI.svg('share-2', 14), 'Este registro vai ser compartilhado com ' + alwaysNames + ', como você escolheu. Mude em Conta, Meu psicólogo(a).') : null);
+      var shareHint = null;
       var pill = h('span', { class: 'pill-xp hide' }, UI.svg('sparkles', 16), h('span'));
       var body = UI.field({ label: 'Anotações', type: 'textarea', optional: true, maxlength: 20000, rows: 6, placeholder: 'Escreva como quiser.' });
       if (entry) body.input.value = entry.body;
@@ -447,7 +444,7 @@
       } },
         h('div', { class: 'bar-block' }, h('div', { class: 'q' }, h('b', null, 'Como você está?')), mood.el),
         h('div', { class: 'bar-block' }, h('div', { class: 'q' }, h('b', null, 'O que você sente?')), chips),
-        body.el, shareRow, shareHint, more, general,
+        body.el, UI.micButton({ onText: function (t) { UI.appendSpoken(body.input, t); } }), shareRow, shareHint, more, general,
         h('div', { class: 'savebar' }, actions));
       holder.appendChild(form);
       holder.appendChild(h('p', { class: 'private' }, UI.svg('lock', 14), 'O texto e as emoções são só seus, a menos que você compartilhe. Humor, energia e ansiedade aparecem para seu psicólogo(a) vinculado(a).'));

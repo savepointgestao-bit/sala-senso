@@ -258,7 +258,7 @@
       holder.appendChild(h('div', { class: 'btn-row mt16' }, copy, wa));
       if (st.pending) holder.appendChild(S.pendingStrip('user-plus', st.pending === 1 ? '1 pedido de vínculo esperando você' : st.pending + ' pedidos de vínculo esperando você', '#/pacientes', 'Responder'));
       holder.appendChild(h('details', { class: 'invite-more mt16' }, h('summary', null, 'Mais opções'),
-        h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Link ativo'), h('span', { class: 's' }, 'Desligue para não receber novos pedidos.')), on.el), regen));
+        h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Link ativo'), null), on.el), regen));
     }
     API.invite.mine().then(draw).catch(function (e) {
       Diag.error('link-convite', e); UI.clear(holder); holder.appendChild(UI.notice('bad', 'Não foi possível carregar o seu link agora.'));

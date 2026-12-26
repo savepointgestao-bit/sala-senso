@@ -105,19 +105,18 @@
         h('div', { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn auto sm', onclick: function () { S.noteSheet(R, { sessions: sessions, onSaved: load }); } }, UI.svg('plus', 16), 'Nova evolução'),
           h('button', { type: 'button', class: 'btn ghost auto sm', onclick: function () { S.recordSheet(R, F); } }, UI.svg('file-text', 16), 'Prontuário em PDF'))));
-      box.appendChild(h('p', { class: 'small muted' }, 'O que você escreve aqui fica cifrado e só você lê. Não vai para o paciente nem para colegas.'));
       if (drafts) box.appendChild(UI.notice('warn', drafts === 1 ? '1 rascunho esperando a sua revisão. Fica fora do prontuário até lá.' : drafts + ' rascunhos esperando a sua revisão. Ficam fora do prontuário até lá.'));
       var pend = pending();
       if (pend.length) {
         box.appendChild(h('section', { class: 'card' }, h('h2', null, pend.length === 1 ? '1 sessão sem evolução' : pend.length + ' sessões sem evolução'),
           h('div', { class: 'group' }, pend.slice(0, 5).map(function (s) {
-            return h('button', { type: 'button', class: 'item', onclick: function () { S.noteSheet(R, { sessions: sessions, preset: { appointment_id: s.id, doc_date: UI.dt.dayOf(s.starts_at) }, onSaved: load }); } },
-              h('span', { class: 'ico-box' }, UI.svg('calendar-check', 20)), h('span', { class: 'grow' }, h('span', { class: 't' }, sessionLabel(s)), h('span', { class: 's' }, 'Escrever a evolução desta sessão')),
+            return h('button', { type: 'button', class: 'item', 'aria-label': 'Escrever a evolução desta sessão, ' + sessionLabel(s), onclick: function () { S.noteSheet(R, { sessions: sessions, preset: { appointment_id: s.id, doc_date: UI.dt.dayOf(s.starts_at) }, onSaved: load }); } },
+              h('span', { class: 'ico-box' }, UI.svg('calendar-check', 20)), h('span', { class: 'grow' }, h('span', { class: 't' }, sessionLabel(s))),
               h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
           })), pend.length > 5 ? h('p', { class: 'small muted mt8 mb0' }, 'Mostrando as 5 mais recentes.') : null));
       }
       if (!notes.length) {
-        box.appendChild(UI.empty('notebook-pen', 'Nenhuma evolução ainda', 'Registre o que foi trabalhado em cada sessão. Dá para ligar a evolução a uma consulta da agenda.',
+        box.appendChild(UI.empty('notebook-pen', 'Nenhuma evolução ainda', null,
           h('button', { type: 'button', class: 'btn auto', onclick: function () { S.noteSheet(R, { sessions: sessions, onSaved: load }); } }, 'Registrar a primeira')));
         return;
       }

@@ -23,8 +23,9 @@
         /* titulos do menu lateral (so no computador): [titulo, chaves dos itens embaixo dele, na ordem] */
         sections: [['Rotina', ['inicio', 'pacientes', 'agenda']], ['Gestão', ['financeiro', 'conta']]] };
     }
+    /* Lab no menu do paciente (25/12, pedido do Luis): depois de Consultas, antes de Conta */
     return { main: [['inicio', '#/inicio', 'house', 'Início'], ['diario', '#/diario', 'notebook-pen', 'Diário'], ['consultas', '#/consultas', 'calendar-days', 'Consultas'],
-      ['conta', '#/conta', 'user', 'Conta']], more: [], sections: [['Seu espaço', ['inicio', 'diario', 'consultas']], ['Mais opções', ['conta']]] };
+      ['lab', '#/lab', 'flask-conical', 'Lab'], ['conta', '#/conta', 'user', 'Conta']], more: [], sections: [['Seu espaço', ['inicio', 'diario', 'consultas', 'lab']], ['Mais opções', ['conta']]] };
   };
 
   /* ---------------------------------------------------------------- sininho */
@@ -91,7 +92,7 @@
     var adminMode = !!ctx.admin && (ctx.mode || 'admin') === 'admin';
     var menu = S.menuFor(ctx), all = menu.main.concat(menu.more);
     if (UNDER_ACCOUNT[active]) active = 'conta';
-    else if (active === 'lab') active = 'inicio';
+    else if (active === 'lab' && !menu.main.some(function (it) { return it[0] === 'lab'; })) active = 'inicio';
     var activeMore = menu.more.some(function (it) { return it[0] === active; });
     bells = [];
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -131,6 +132,8 @@
     }
     if (pro && !adminMode && window.Recorder) Recorder.attach(ctx);   /* so no APK: barra "Gravando" e avisos pendentes da gravacao */
     if (withHelp && window.Assistant) Assistant.attach(ctx);   /* botao redondo do assistente em todas as telas do paciente */
+    var proBot = pro && !adminMode && window.ProAssistant;   /* assistente do psicologo (16/12): botao no topo, sem IA */
+    if (proBot) ProAssistant.attach(ctx);
 
     var moreBtn = menu.more.length ? h('button', { type: 'button', class: 'more-btn', 'aria-current': activeMore ? 'page' : null, 'aria-haspopup': 'dialog', onclick: function () {
       var rows = menu.more.map(function (it) {
@@ -142,7 +145,7 @@
     var node = h('div', { class: 'app', 'data-assist': withHelp ? '1' : null, 'data-joy': pro && !adminMode ? '1' : null, 'data-role': adminMode ? null : (pro ? 'pro' : 'patient') },   /* joystick do psicologo (so no APK: joystick.js) */
       h('a', { class: 'skip-link', href: '#conteudo' }, 'Pular para o conteúdo'),
       h('aside', { class: 'side' },
-        h('div', { class: 'side-top' }, UI.brand('#/inicio'), readBtn('side-read'), withBell ? bellButton(ctx) : null),
+        h('div', { class: 'side-top' }, UI.brand('#/inicio'), readBtn('side-read'), proBot ? ProAssistant.button('side-bot') : null, withBell ? bellButton(ctx) : null),
         h('nav', { 'aria-label': 'Menu principal' }, sideNav()),
         withHelp ? helpBtn('side-help') : null,
         S.modeSwitch(ctx, true),
@@ -153,6 +156,7 @@
           h('div', { class: 'mhead-right' },
             withHelp ? helpBtn('mhead-help') : null,
             readBtn('mhead-read'),
+            proBot ? ProAssistant.button('mhead-bot') : null,
             lockBtn,
             withBell ? bellButton(ctx) : null,
             h('a', { class: 'mhead-me', href: '#/conta', 'aria-label': 'Minha conta' }, me()))),

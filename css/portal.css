@@ -862,10 +862,16 @@ a.cta-card.lab-cta { color: inherit; text-decoration: none; }
 .checkin-box .mood-face { flex: none; }
 /* escolher horário (14/12): hora e minuto grandes, fáceis de tocar */
 .time-pick { display: flex; align-items: flex-end; justify-content: center; gap: .6rem; margin: .5rem 0 1rem; }
-.time-col { display: flex; flex-direction: column; gap: .3rem; flex: 1; max-width: 9rem; }
-.time-col .lbl { font-size: .85rem; color: var(--mute); }
-.time-col select { font-size: 1.6rem; font-weight: 700; text-align: center; min-height: 56px; font-variant-numeric: tabular-nums; }
-.time-sep { font-size: 1.6rem; padding-bottom: .7rem; }
+.tw { display: flex; flex-direction: column; align-items: center; gap: .3rem; flex: 1; max-width: 8rem; }
+.tw .lbl { font-size: .85rem; color: var(--mute); }
+.tw-win { position: relative; width: 100%; height: 220px; }
+.tw-win::before { content: ""; position: absolute; left: 0; right: 0; top: 88px; height: 44px; border-radius: var(--r-m); background: var(--pri-soft, var(--line)); pointer-events: none; }
+.tw-win::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(var(--surface), transparent 32%, transparent 68%, var(--surface)); }
+.tw-col { position: relative; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; padding: 88px 0; box-sizing: border-box; scrollbar-width: none; overscroll-behavior: contain; outline-offset: 2px; border-radius: var(--r-m); }
+.tw-col::-webkit-scrollbar { display: none; }
+.tw-it { height: 44px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; font-size: 1.35rem; font-weight: 600; color: var(--mute); font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
+.tw-it.on { color: var(--ink); font-size: 1.7rem; font-weight: 800; }
+.time-sep { font-size: 1.7rem; padding-bottom: 92px; }
 /* agenda com zoom e seleção arrastando (14/12) */
 .gcal { --hp: 64px; --zw: 1; }
 .gcal-scroll { overflow: auto; }
@@ -885,3 +891,6 @@ a.cta-card.lab-cta { color: inherit; text-decoration: none; }
 /* Avisos da equipe (15/12) */
 .notice-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .5rem 0 0; }
 .notice-body p { margin: 0 0 .75rem; line-height: 1.55; overflow-wrap: anywhere; }
+/* App (16/12): sem a barra de rolagem que aparece ao subir e descer; a rolagem continua normal */
+html.in-app, html.in-app * { scrollbar-width: none; }
+html.in-app::-webkit-scrollbar, html.in-app *::-webkit-scrollbar { display: none; width: 0; height: 0; background: transparent; }

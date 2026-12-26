@@ -927,12 +927,12 @@
   });
 
   /* So para testes: cria uma consulta que ja passou (marcada ha 2 dias) para o paciente logado, com o primeiro psicologo vinculado. */
-  api.demoPastAppointment = function () {
+  api.demoPastAppointment = function (mode) {
     var u = patient();
     var r = S.records.filter(function (x) { return x.userId === u.id; })[0];
     if (!r) return tick(null);
     var g = P(H.byId(r.proId)).settings;
-    var a = { id: nid('appt'), proId: r.proId, recordId: r.id, startsAt: at(addDays(today(), -2), '10:00'), duration: g.session_minutes, mode: 'in_person', meetingUrl: null, status: 'scheduled',
+    var a = { id: nid('appt'), proId: r.proId, recordId: r.id, startsAt: at(addDays(today(), -2), '10:00'), duration: g.session_minutes, mode: mode === 'online' ? 'online' : 'in_person', meetingUrl: null, status: 'scheduled',
       proposedStartsAt: null, patientNote: null, declineReason: null, priceCents: g.price_cents, paymentStatus: 'none', requestedByPatient: false, createdAt: Date.now() - 3 * DAY, decidedAt: Date.now() - 3 * DAY };
     S.appts.push(a);
     return tick(a.id);

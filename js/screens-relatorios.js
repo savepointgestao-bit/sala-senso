@@ -57,7 +57,7 @@
           'Marque se foi realizada ou falta para os números ficarem certos. ', h('a', { href: '#/agenda' }, 'Abrir a agenda'), '.')));
       }
       if (!t.received_cents && !t.expenses_cents && !t.done && !t.no_show && !t.canceled) {
-        area.appendChild(UI.empty('chart-column', 'Sem dados neste período', 'Registre consultas, pagamentos e despesas e os gráficos aparecem aqui.'));
+        area.appendChild(UI.empty('chart-column', 'Sem dados neste período', null));
         return;
       }
 

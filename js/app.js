@@ -36,18 +36,23 @@
   function wr(k, v) { try { if (v) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) { /* ignore */ } }
   function applyFont(v) { if (v) document.documentElement.setAttribute('data-font', 'lg'); else document.documentElement.removeAttribute('data-font'); }
   var synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
+  /* No app a voz e a do Android (Native.speak, 16/12); no navegador, a do proprio navegador. Native carrega depois: por isso a checagem na hora. */
+  function nat() { return window.Native && Native.canSpeak && Native.canSpeak() ? Native : null; }
   window.A11y = {
     bigFont: function () { return rd(FK); },
     setBigFont: function (v) { wr(FK, v); applyFont(v); },
-    canSpeak: function () { return !!synth; },
-    reader: function () { return !!synth && rd(VK); },
+    canSpeak: function () { return !!synth || !!nat(); },
+    reader: function () { return this.canSpeak() && rd(VK); },
     setReader: function (v) { wr(VK, v); if (!v) this.stop(); },
-    speaking: function () { return !!synth && (synth.speaking || synth.pending); },
-    stop: function () { if (synth) synth.cancel(); },
+    speaking: function () { var n = nat(); if (n) return n.speaking(); return !!synth && (synth.speaking || synth.pending); },
+    stop: function () { var n = nat(); if (n) { n.stopSpeak(); return; } if (synth) synth.cancel(); },
     speak: function (text, onEnd) {
+      var n = nat();
+      var clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (n) { if (!clean) return false; n.speak(clean, onEnd); return true; }
       if (!synth) return false;
       synth.cancel();
-      var parts = String(text || '').replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]*/g) || [];
+      var parts = clean.match(/[^.!?]+[.!?]*/g) || [];
       if (!parts.length) return false;
       var voice = (synth.getVoices() || []).filter(function (v) { return /^pt(-|_)BR/i.test(v.lang); })[0];
       parts.forEach(function (t, i) {
@@ -186,7 +191,7 @@
 
   var wasAuthed = null, token = 0, queued = false;
 
-  function mount(node, title) { UI.mount(node, title); if (window.Boot) Boot.done(); if (window.Assistant) Assistant.sync(); if (window.Recorder) Recorder.place(); if (window.Joystick) Joystick.sync(null, !!document.querySelector('#app .app[data-joy]')); if (window.Guia) Guia.route(); }
+  function mount(node, title) { var y = softY; softY = null; UI.mount(node, title, y != null); if (y != null) window.scrollTo(0, y); if (window.Boot) Boot.done(); if (window.Assistant) Assistant.sync(); if (window.Recorder) Recorder.place(); if (window.Joystick) Joystick.sync(null, !!document.querySelector('#app .app[data-joy]')); if (window.Guia) Guia.route(); }
 
   function errorPage(msg, retry) { return S.errorPage(msg, retry ? render : null); }
 
@@ -244,7 +249,33 @@
     var f = obj[k];
     obj[k] = function () { var r = f.apply(this, arguments); dropContext(); return r && r.then ? r.then(function (x) { dropContext(); return x; }) : r; };
   });
-  window.App = Object.assign(window.App || {}, { refreshContext: function () { dropContext(); render(); }, dropContext: dropContext });
+  /* Depois da primeira tela, busca por tras o que as outras abas usam: a primeira troca de aba ja abre na hora (25/12). */
+  var prefetched = '';
+  function prefetch(ctx) {
+    var who = ctx && ctx.me && ctx.me.profile ? (ctx.me.profile.id || ctx.me.profile.email || '') + ':' + (ctx.mode || '') : '';
+    if (!who || prefetched === who || API.mode === 'demo') return;
+    prefetched = who;
+    setTimeout(function () {
+      var pro = ctx.me.profile.role === 'professional' && ctx.mode !== 'patient';
+      var jobs = pro ? [API.pro.patients, API.pro.finance && API.pro.finance.summary, API.pro.finance && API.pro.finance.pending]
+                     : [API.booking && API.booking.mine];
+      jobs.forEach(function (f) { if (typeof f === 'function') try { Promise.resolve(f()).catch(function () { /* so aquece */ }); } catch (e) { /* so aquece */ } });
+    }, 900);
+  }
+  /* Dado novo chegou por tras (leitura instantanea do api.js, 25/12): redesenha a tela em silencio, no mesmo ponto da rolagem.
+     Nao mexe se a pessoa esta digitando ou com uma janela aberta: o dado novo aparece na proxima vez que abrir a tela. */
+  var softY = null, softTimer = null;
+  function softRefresh() {
+    clearTimeout(softTimer);
+    softTimer = setTimeout(function () {
+      var a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      if (document.querySelector('.sheet-ov, .sheet, .applock, .pro-chat:not([hidden]), .chat:not([hidden])')) return;
+      softY = window.scrollY;
+      render();
+    }, 120);
+  }
+  window.App = Object.assign(window.App || {}, { refreshContext: function () { dropContext(); render(); }, dropContext: dropContext, softRefresh: softRefresh });
 
   function run() {
     queued = false;
@@ -337,6 +368,8 @@
         if (!node) { location.hash = '#/inicio'; return; }
         var out = mount(node, typeof rt.title === 'function' ? rt.title(found.m) : rt.title);
         if (window.Notices) Notices.check();
+        if (window.Native && Native.widgetPush) Native.widgetPush(ctx);
+        prefetch(ctx);
         return out;
       });
     }).catch(function (e) {
@@ -353,8 +386,8 @@
   window.addEventListener('hashchange', render);
 
   API.onAuth(function (ev) {
-    if (ev !== 'TOKEN_REFRESHED') dropContext();   /* entrou, saiu, confirmou o código: busca de novo */
-    if (ev === 'SIGNED_OUT') { wasAuthed = false; Idle.stop(); if (window.Assistant) Assistant.reset(); if (window.Recorder) Recorder.reset(); render(); }
+    if (ev !== 'TOKEN_REFRESHED') { dropContext(); if (API.cacheClear) API.cacheClear(); }   /* entrou, saiu, confirmou o código: busca de novo */
+    if (ev === 'SIGNED_OUT') { wasAuthed = false; Idle.stop(); if (window.Assistant) Assistant.reset(); if (window.ProAssistant) ProAssistant.reset(); if (window.Native && Native.widgetClear) Native.widgetClear(); if (window.Recorder) Recorder.reset(); render(); }
     else if (ev === 'PASSWORD_RECOVERY') { if (location.hash === '#/redefinir-senha') render(); else location.hash = '#/redefinir-senha'; }
     else if (ev === 'SIGNED_IN') { if (!wasAuthed) render(); }   /* o Supabase repete SIGNED_IN ao voltar para a aba: nao redesenhar, senao apaga o que a pessoa digitou */
   });

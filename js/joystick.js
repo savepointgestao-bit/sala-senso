@@ -117,7 +117,7 @@
     var on = read(ON_KEY) !== '0';
     var onSw = UI.toggle({ value: on, label: 'Bolinha de atalhos', onChange: function (v) { on = v; store(ON_KEY, v ? '1' : '0'); } });
     var swRow = h('div', { class: 'jt-switch' }, h('span', { class: 't' }, 'Bolinha de atalhos'), onSw.el);
-    var note = h('p', { class: 'jt-note' }, 'Também em Conta, Preferências.');
+    var note = null;
     var card = h('div', { class: 'jt-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'jt-title', 'aria-describedby': 'jt-text' },
       stage, dots, body, swRow, note, actions);
     var ov = h('div', { class: 'jt-ov' }, card);

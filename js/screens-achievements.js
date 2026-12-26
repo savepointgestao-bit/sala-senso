@@ -82,11 +82,9 @@
       while (holder.firstChild) holder.removeChild(holder.firstChild);
       var t = S.achievementTotals(role, stats);
       holder.appendChild(h('div', { class: 'ach-sum' }, h('span', { class: 'ico-box' }, UI.svg('trophy', 24)),
-        h('div', null, h('div', { class: 't' }, t.got + ' de ' + t.total + ' marcos conquistados'),
-          h('div', { class: 's' }, role === 'patient' ? 'Cada marco é um passo seu. Sem pressa e sem cobrança.' : 'Seus números de trabalho. Só você vê esta aba.'))));
+        h('div', null, h('div', { class: 't' }, t.got + ' de ' + t.total + ' marcos conquistados'))));
       TRACKS[role].forEach(function (tr) { holder.appendChild(trackCard(tr, stats)); });
       if (prog) holder.appendChild(S.frameShelf(prog.level, p.full_name));
-      holder.appendChild(h('p', { class: 'group-hint' }, 'As conquistas são individuais: ' + (role === 'patient' ? 'seu psicólogo(a) não vê esta aba.' : 'seus pacientes não veem esta aba.')));
     }).catch(function (e) {
       Diag.error('conquistas', e);
       while (holder.firstChild) holder.removeChild(holder.firstChild);

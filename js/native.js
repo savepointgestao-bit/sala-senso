@@ -138,10 +138,55 @@
   /* Abre a impressao do Android (salvar em PDF ou imprimir) com o que estiver em #print-root. */
   function print(title) { if (window.AppLock) AppLock.hold(); call('print', String(title || 'Senso')); return true; }
 
+  /* ---------------------------------------------------------------- widget da tela inicial (16/12) */
+  /* Toque no widget abre uma tela do app ("#/diario/novo", "#/agenda"...). */
+  window.__route = function () {
+    var r = String(call('takeRoute') || '');
+    if (/^#\/[a-z0-9\/-]{0,60}$/.test(r)) location.hash = r;
+  };
+  window.addEventListener('load', function () { setTimeout(window.__route, 300); });
+  /* Manda a proxima consulta para o widget. Psicologo: so horarios (nada de nome de paciente na tela inicial). */
+  var lastWidget = 0, widgetBusy = false;
+  function widgetPush(ctx, force) {
+    if (typeof A.widgetSet !== 'function' || !ctx || !ctx.me || !ctx.me.profile || widgetBusy) return;
+    if (!force && Date.now() - lastWidget < 2 * 60000) return;
+    var pro = ctx.me.profile.role === 'professional' && ctx.mode !== 'patient';
+    widgetBusy = true; lastWidget = Date.now();
+    var t = UI.dt.today();
+    var p = pro
+      ? API.agenda.view(t, UI.dt.addDays(t, 14)).then(function (r) {
+          return { kind: 'pro', items: (r.appointments || []).filter(function (a) { return a.status === 'scheduled'; }).slice(0, 60).map(function (a) { return { t: Date.parse(a.starts_at) }; }) };
+        })
+      : API.booking.mine().then(function (list) {
+          return { kind: 'patient', items: (list || []).filter(function (a) { return a.status === 'scheduled' && Date.parse(a.starts_at) > Date.now() - 3600000; }).slice(0, 30).map(function (a) {
+            return { t: Date.parse(a.starts_at), who: UI.firstName(a.professional_name || '') };
+          }) };
+        });
+    p.then(function (d) { call('widgetSet', JSON.stringify(d)); }).catch(function () { /* o widget fica como estava */ })
+      .then(function () { widgetBusy = false; });
+  }
+
+  /* ---------------------------------------------------------------- falar em vez de digitar (16/12): reconhecimento de voz do Android */
+  var listenCb = null;
+  window.__listen = function (type, text) { if (listenCb) listenCb(type, text); };
+  /* ---------------------------------------------------------------- ouvir a tela (16/12): voz do Android */
+  var ttsEnd = null;
+  window.__ttsDone = function () { var f = ttsEnd; ttsEnd = null; if (f) f(); };
+
   window.Native = {
     saveFile: saveFile,
     saveBinary: saveBinary,
     print: print,
-    version: function () { return String(call('version') || ''); }
+    version: function () { return String(call('version') || ''); },
+    widgetPush: widgetPush,
+    widgetClear: function () { lastWidget = 0; call('widgetSet', ''); },
+    canListen: function () { return !!call('listenAvailable'); },
+    /* cb(tipo, texto): ready, partial, final, end, error */
+    listen: function (cb) { listenCb = cb; call('listenStart'); },
+    stopListen: function () { call('listenStop'); },
+    canSpeak: function () { return !!call('ttsAvailable'); },
+    speak: function (text, onEnd) { ttsEnd = onEnd || null; call('ttsSpeak', String(text || '')); return true; },
+    stopSpeak: function () { call('ttsStop'); },
+    speaking: function () { return !!call('ttsSpeaking'); }
   };
 })();

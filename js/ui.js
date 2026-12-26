@@ -50,11 +50,13 @@
 
   function announce(text) { var l = document.getElementById('live'); if (l) { l.textContent = ''; setTimeout(function () { l.textContent = text; }, 30); } }
 
-  function mount(node, title) {
+  /* quiet: redesenho silencioso (dado novo chegou por tras): nao move o foco nem a rolagem */
+  function mount(node, title, quiet) {
     var app = document.getElementById('app');
     while (app.firstChild) app.removeChild(app.firstChild);
     app.appendChild(node);
     document.title = (title ? title + ' · ' : '') + (window.PSI_CONFIG ? window.PSI_CONFIG.appName : 'Senso');
+    if (quiet) return;
     var h1 = app.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); try { h1.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     window.scrollTo(0, 0);

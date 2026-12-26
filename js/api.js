@@ -19,6 +19,61 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storage: storage }
   });
 
+  /* ---------------------------------------------------------------- leitura instantanea (25/12)
+     Consultas que so leem (agenda, listas, financeiro...) ficam guardadas na memoria: ao voltar a uma tela, ela abre na hora com o
+     que ja tinha e o app confere no servidor por tras. Se mudou, a tela se atualiza sozinha (App.softRefresh). Qualquer gravacao
+     (toda chamada que nao esta na lista) apaga tudo, para nunca mostrar dado velho depois de uma mudanca. Dados clinicos com
+     registro de acesso (ficha, diario compartilhado, transcricao, anexos) nao entram. */
+  var READ_RPC = ['pro_agenda', 'pro_patient_list', 'pro_patients_overview', 'pro_finance_summary', 'pro_finance_report', 'pro_payments_list',
+    'pro_pending_list', 'pro_expenses_list', 'pro_receipts_list', 'pro_reviews', 'pro_settings_get', 'pro_health_report', 'pro_link_requests',
+    'pro_linked_patients', 'pro_patient_finance', 'pro_patient_sessions', 'pro_birthdays', 'pro_waitlist_list', 'pro_transfers',
+    'pro_payment_claims', 'pro_workload', 'pro_free_slots', 'agenda_get', 'my_appointments', 'my_psychologists', 'my_mood_days',
+    'get_my_progress', 'get_my_achievements', 'my_notification_prefs', 'my_link_requests', 'my_sharing', 'my_invite_link', 'booking_info',
+    'available_slots', 'my_wa_reminders', 'my_wa_optin', 'my_auto_summary', 'pro_pix_get', 'pro_patient_wa'];
+  var rpcCache = {}, rawRpc = sb.rpc ? sb.rpc.bind(sb) : null, rawFrom = sb.from.bind(sb);
+  var FRESH = 15000, CACHE_KEEP = 10 * 60000;
+  function cacheClear() { rpcCache = {}; }
+  function sameData(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; } }
+  /* leituras que mudam a toda hora ou que so o app usa por dentro: nao guardam e tambem nao apagam o que esta guardado */
+  var NEUTRAL_RPC = ['my_notifications', 'announcements_pending', 'app_version', 'my_auth_policy', 'my_wa_mfa', 'recording_status',
+    'invite_info', 'signup_taken', 'pro_ficha_get', 'pro_shared_entries', 'pro_patient_report', 'transcript_get', 'transcripts_list',
+    'pro_attachment_get', 'pro_contact_get', 'pro_doc_list', 'photos_get', 'photos_for_records', 'pro_payment_context', 'pro_payment_proof',
+    'pro_receipt_get', 'pro_find_colleague', 'admin_list_pending', 'admin_list_tickets', 'admin_team', 'admin_plan_counts',
+    'admin_mfa_adoption', 'admin_workload_limits', 'admin_announcements', 'draft_feedback_pending', 'my_auto_summary_get'];
+  sb.rpc = function (name, args, opts) {
+    if (NEUTRAL_RPC.indexOf(name) >= 0) return rawRpc(name, args, opts);
+    if (READ_RPC.indexOf(name) < 0) { cacheClear(); return rawRpc(name, args, opts); }
+    var key = name + ':' + JSON.stringify(args || {}), hit = rpcCache[key], now = Date.now();
+    function fetchNow() {
+      var p = Promise.resolve(rawRpc(name, args, opts)).then(function (res) {
+        if (!res.error) {
+          var prev = rpcCache[key];
+          rpcCache[key] = { at: Date.now(), res: res };
+          if (prev && prev.res && !sameData(prev.res.data, res.data) && window.App && App.softRefresh) App.softRefresh();
+        } else delete rpcCache[key];
+        return res;
+      });
+      if (!hit) rpcCache[key] = { at: now, pending: p };
+      return p;
+    }
+    if (hit && hit.pending) return hit.pending;
+    if (hit && hit.res && now - hit.at < CACHE_KEEP) {
+      if (now - hit.at > FRESH) fetchNow();   /* confere por tras */
+      return Promise.resolve(hit.res);
+    }
+    hit = null;
+    return fetchNow();
+  };
+  /* tabela: so gravar (insert, update, upsert, delete) apaga o guardado; ler nao */
+  sb.from = function () {
+    var q = rawFrom.apply(null, arguments);
+    ['insert', 'update', 'upsert', 'delete'].forEach(function (m) {
+      var f = q[m];
+      if (typeof f === 'function') q[m] = function () { cacheClear(); return f.apply(q, arguments); };
+    });
+    return q;
+  };
+
   function wrap(e) { var x = new Error(e && e.message ? e.message : 'erro'); x.code = (e && (e.code || e.status)) ? String(e.code || e.status) : 'unknown'; return x; }
   function ok(res) { if (res.error) throw wrap(res.error); return res.data; }
   /* Sem fragmento (#): o Supabase acrescenta ?code=... e o proprio cliente troca por sessao. O app decide a tela pelo evento. */
@@ -38,6 +93,7 @@
   var DIARY_COLS = 'id, entry_date, entry_time, mood, energy, anxiety, tags, body, updated_at';
 
   window.API = {
+    cacheClear: function () { cacheClear(); },
     mode: 'live',
     session: function () { return sb.auth.getSession().then(function (r) { return r.data && r.data.session ? { email: r.data.session.user.email } : null; }); },
     onAuth: function (cb) { listeners.push(cb); },

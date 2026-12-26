@@ -65,13 +65,13 @@
   }
 
   var DECISION = {
-    verified: { title: 'Verificar CRP', confirm: 'Verificar', hint: 'Fica registrado com seu nome e a data.', label: 'Como você conferiu?', toast: 'CRP verificado',
+    verified: { title: 'Verificar CRP', confirm: 'Verificar', label: 'Como você conferiu?', toast: 'CRP verificado',
       text: function (p) { return p.full_name + ', CRP ' + p.crp_region + '/' + p.crp_number + '.'; } },
-    rejected: { title: 'Recusar cadastro', confirm: 'Recusar', danger: true, hint: 'Fica registrado. A pessoa não acessa dados de pacientes.', label: 'Motivo', toast: 'Cadastro recusado',
+    rejected: { title: 'Recusar cadastro', confirm: 'Recusar', danger: true, label: 'Motivo', toast: 'Cadastro recusado',
       text: function (p) { return p.full_name + ' não terá acesso a pacientes.'; } },
-    suspended: { title: 'Pausar acesso', confirm: 'Pausar', danger: true, hint: 'Corta o acesso agora. Fica registrado.', label: 'Motivo', toast: 'Acesso pausado',
+    suspended: { title: 'Pausar acesso', confirm: 'Pausar', danger: true, label: 'Motivo', toast: 'Acesso pausado',
       text: function (p) { return p.full_name + ' continua entrando, mas perde o acesso aos pacientes e à agenda na hora.'; } },
-    deactivated: { title: 'Desativar conta', confirm: 'Desativar', danger: true, hint: 'Guarda tudo e dá para reativar depois. Fica registrado.', label: 'Motivo', toast: 'Conta desativada',
+    deactivated: { title: 'Desativar conta', confirm: 'Desativar', danger: true, label: 'Motivo', toast: 'Conta desativada',
       text: function (p) { return p.full_name + ' não entra mais no Senso, o link de cadastro dele(a) para e ele(a) some da lista dos pacientes.'; } }
   };
 
@@ -224,7 +224,7 @@
         s.close('ok'); UI.toast(n.id ? 'Aviso salvo.' : 'Aviso criado. Ligue quando quiser mostrar.', 'circle-check'); done();
       }).catch(function (e) { UI.busy(save, false); Diag.error('equipe', e); UI.toast(errText(e), 'circle-alert'); });
     } }, title.el, body.el, h('div', { class: 'field' }, h('div', { class: 'lbl' }, 'Quem vê'), aud.el),
-      n.id ? h('p', { class: 'small muted' }, 'Quem já viu não vê de novo.') : null, save)] });
+      n.id ? null : null, save)] });
   }
 
   function noticesPanel(holder, owner, isCurrent) {
@@ -232,7 +232,6 @@
       API.admin.notices().then(function (list) {
         if (!isCurrent()) return;
         clear(holder);
-        holder.appendChild(h('p', { class: 'small muted' }, 'Ligado, o aviso aparece uma vez para cada pessoa do público escolhido, na próxima vez que ela abrir o app ou o site.'));
         if (owner) holder.appendChild(h('div', { class: 'mb16' }, UI.button('Novo aviso', { icon: 'plus', auto: true, onclick: function () { noticeSheet(null, draw); } })));
         if (!list.length) { holder.appendChild(h('div', { class: 'empty' }, h('span', { class: 'ico-box' }, UI.svg('bell', 28)), h('h2', null, 'Nenhum aviso'), h('p', null, owner ? 'Crie um aviso para mostrar a todos, só pacientes ou só psicólogos.' : 'A equipe ainda não criou avisos.'))); return; }
         list.forEach(function (n) {
@@ -279,14 +278,13 @@
       }));
       holder.appendChild(list);
       if (!owner) {
-        holder.appendChild(h('p', { class: 'small muted' }, 'Como moderador(a), você confere CRP, pausa e libera acesso, troca plano e responde o suporte. Desativar contas e montar a equipe fica com o dono.'));
         return;
       }
       if (mods >= t.max_moderators) {
         holder.appendChild(h('p', { class: 'small muted' }, 'Você já tem ' + t.max_moderators + ' moderadores, o máximo. Tire um para colocar outro.'));
         return;
       }
-      var mail = UI.field({ label: 'E-mail da conta do novo moderador(a)', type: 'email', autocomplete: 'off', hint: 'A pessoa precisa ter conta no Senso. Moderador(a) confere CRP, pausa e libera acesso, troca plano e responde o suporte.' });
+      var mail = UI.field({ label: 'E-mail da conta do novo moderador(a)', type: 'email', autocomplete: 'off' });
       var add = UI.button('Adicionar moderador(a)', { type: 'submit' });
       var form = h('form', { novalidate: true, class: 'card', onsubmit: function (ev) {
         ev.preventDefault();
@@ -375,7 +373,6 @@
           }).catch(function (e) { UI.busy(save, false); Diag.error('equipe', e); UI.toast(errText(e), 'circle-alert'); });
         } }, h('div', { class: 'grid2' }, day.el, week.el), save);
         box.appendChild(h('div', { class: 'head' }, h('div', { class: 'who' }, h('b', null, 'Limite de atendimentos'), h('span', null, 'Vale para cada psicólogo. Vazio = sem limite.'))));
-        box.appendChild(h('p', { class: 'small muted' }, 'Ao passar do limite, o Senso sugere uma pausa e pede confirmação antes de marcar. A aba Saúde do psicólogo também avisa.'));
         box.appendChild(form);
       }).catch(function (e) { Diag.error('equipe', e); clear(box); box.appendChild(UI.notice('bad', errText(e))); });
       return box;
@@ -413,7 +410,6 @@
           h('div', { class: 'sw-row' }, h('span', { class: 't' }, 'Tornar obrigatória para psicólogos'), sw.el),
           status));
         holder.appendChild(limitsCard());
-        holder.appendChild(h('p', { class: 'small muted' }, 'A verificação é obrigatória só para a conta de administrador. Para os psicólogos é opcional e recomendada, com aviso até ativar. Quem já ativou o app sempre precisa do código, mesmo com a chave desligada.'));
       }).catch(function (e) {
         if (my !== seq) return;
         Diag.error('equipe', e);

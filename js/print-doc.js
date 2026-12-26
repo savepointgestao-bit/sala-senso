@@ -81,7 +81,7 @@
   function preview(title, node, extra) {
     var sh = UI.sheet({ title: title, wide: true, content: [
       h('div', { class: 'paper-scroll' }, node),
-      h('p', { class: 'small muted mt8' }, 'Na tela de impressão, escolha "Salvar como PDF" para gerar o arquivo.'),
+      null,
       h('div', { class: 'btn-row mt16' }, [UI.button('Salvar PDF ou imprimir', { icon: 'download', onclick: function () { run(title, node); } })].concat(extra || []))] });
     return sh;
   }

@@ -70,7 +70,7 @@
 
     var title = h('h2', { class: 'chat-title', id: 'chat-title' }, 'Assistente');
     var head = h('header', { class: 'chat-head' }, h('span', { class: 'chat-av' }, BotAvatar.svg(38, 'ok')),
-      h('div', { class: 'grow' }, title, h('p', { class: 'chat-sub' }, 'Conversa só neste aparelho')),
+      h('div', { class: 'grow' }, title, null),
       h('button', { type: 'button', class: 'chat-ibtn urgent', 'aria-label': 'Preciso de ajuda agora', onclick: function () { pick({ label: 'Preciso de ajuda agora', run: function () { sos(false); } }); } }, UI.svg('life-buoy', 22)),
       h('button', { type: 'button', class: 'chat-ibtn', 'aria-label': 'Fechar o assistente', onclick: function () { host.close(); } }, UI.svg('x', 22)));
     var panel = h('section', { class: 'chat', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'chat-title', tabindex: '-1' }, head, scrollBox, form);

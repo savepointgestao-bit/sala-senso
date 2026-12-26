@@ -31,6 +31,48 @@
   /* ---------------------------------------------------------------- marcar ou editar uma consulta
      o.record = { id, name } (paciente já escolhido), o.appt = consulta existente (editar), o.day e o.time = dia e horário iniciais, o.onDone().
      Marcando: dá para repetir (toda semana, a cada 15 dias, todo mês). Editando uma consulta de série: só esta ou esta e as próximas. */
+  /* Paciente da consulta (25/12): nada vem escolhido, busca por nome e atalho para cadastrar na hora. */
+  function patientPicker(list) {
+    var chosen = null;
+    function norm(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+    var q = UI.field({ label: 'Paciente', type: 'search', maxlength: 120, placeholder: 'Buscar pelo nome' });
+    q.input.setAttribute('autocomplete', 'off');
+    var listEl = h('div', { class: 'pp-list', role: 'listbox', 'aria-label': 'Pacientes' });
+    var nameEl = h('b', null), chosenEl = h('div', { class: 'pp-chosen hide' }, UI.svg('user', 18), nameEl,
+      h('button', { type: 'button', class: 'linkbtn', onclick: function () { choose(null); q.input.focus(); } }, 'Trocar'));
+    function choose(p) {
+      chosen = p; q.clearError();
+      nameEl.textContent = p ? p.full_name : '';
+      chosenEl.classList.toggle('hide', !p);
+      q.input.classList.toggle('hide', !!p); listEl.classList.toggle('hide', !!p);
+      if (!p) render();
+    }
+    function render() {
+      clear(listEl);
+      var t = norm(q.input.value.trim());
+      var m = list.filter(function (p) { return !t || norm(p.full_name).indexOf(t) >= 0; });
+      m.slice(0, 40).forEach(function (p) {
+        listEl.appendChild(h('button', { type: 'button', class: 'pp-item', role: 'option', 'aria-selected': 'false', onclick: function () { choose(p); } },
+          h('span', { class: 'grow' }, p.full_name), p.verified ? null : h('span', { class: 'pp-tag' }, 'por conferir')));
+      });
+      if (!m.length) listEl.appendChild(h('p', { class: 'small muted pp-none' }, 'Nenhum paciente com esse nome.'));
+      listEl.appendChild(h('button', { type: 'button', class: 'pp-item pp-new', onclick: function () {
+        S.patientSheet(null, function (id) {
+          API.pro.patients().then(function (all) {
+            list = all;
+            var p = all.filter(function (x) { return x.record_id === id; })[0];
+            if (p) choose(p); else render();
+          });
+        }, { name: q.input.value.trim() });
+      } }, UI.svg('user-plus', 18), h('span', { class: 'grow' }, 'Cadastrar paciente novo')));
+    }
+    q.input.addEventListener('input', render);
+    q.el.insertBefore(chosenEl, q.input.parentNode === q.el ? q.input : q.input.parentNode);
+    q.el.appendChild(listEl);
+    render();
+    return { el: q.el, input: q.input, value: function () { return chosen ? chosen.record_id : ''; }, setError: q.setError, clearError: q.clearError };
+  }
+
   S.newAppointmentSheet = function (o) {
     o = o || {};
     var appt = o.appt || null, rec = o.record || null;
@@ -42,12 +84,12 @@
       var fMode = fic && fic.modality === 'online' && set.accepts_online ? 'online' : (fic && fic.modality === 'in_person' && set.accepts_in_person ? 'in_person' : null);
       clear(area);
       if (!appt && !rec && !patients.length) {
-        area.appendChild(UI.empty('users', 'Cadastre um paciente primeiro', 'Para marcar uma consulta, a pessoa precisa estar na sua lista.', h('button', { type: 'button', class: 'btn auto', onclick: function () { sh.close('go'); S.patientSheet(null, function (id) { go('#/pacientes/' + id); }); } }, 'Novo paciente')));
+        area.appendChild(UI.empty('users', 'Cadastre um paciente primeiro', null, h('button', { type: 'button', class: 'btn auto', onclick: function () { sh.close('go'); S.patientSheet(null, function (id) { go('#/pacientes/' + id); }); } }, 'Novo paciente')));
         return;
       }
       var who = null;
       if (!appt && !rec) {
-        who = UI.field({ label: 'Paciente', type: 'select', options: patients.map(function (p) { return [p.record_id, p.full_name + (p.verified ? '' : ' (por conferir)')]; }) });
+        who = patientPicker(patients);
       }
       var day = UI.field({ label: 'Dia', type: 'date', required: true, value: appt ? T.dayOf(appt.starts_at) : (o.day || T.today()) });
       var now = new Date(), nextH = Math.min(20, Math.max(8, +T.hmOf(Date.now()).slice(0, 2) + 1));
@@ -70,7 +112,7 @@
         rep.input.addEventListener('change', function () { count.el.classList.toggle('hide', rep.value() === 'none'); });
       } else if (appt.status === 'scheduled' && appt.series_id && appt.series_after > 0) {
         var scopeSeg = UI.segmented({ label: 'Aplicar a', value: 'one', options: [['one', 'Só esta'], ['following', 'Esta e as próximas (' + (appt.series_after + 1) + ')']], onChange: function (v) { scope = v; } });
-        scopeBox = h('div', { class: 'field' }, h('div', { class: 'lbl' }, 'Aplicar a'), scopeSeg.el, h('p', { class: 'small muted mb0' }, 'Se mudar o dia ou o horário, as próximas andam o mesmo tanto.'));
+        scopeBox = h('div', { class: 'field' }, h('div', { class: 'lbl' }, 'Aplicar a'), scopeSeg.el, null);
       }
       var general = h('div', { 'aria-live': 'polite' });
       var btn = UI.button(appt ? 'Salvar' : (rep ? 'Marcar consulta' : 'Salvar'), { type: 'submit' });
@@ -78,6 +120,7 @@
         ev.preventDefault(); general.textContent = '';
         var bads = [];
         function bad(f, m) { f.setError(m); bads.push(f.input); }
+        if (who && !who.value()) bad(who, 'Escolha o paciente.');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value())) bad(day, 'Escolha o dia.');
         if (!/^\d{2}:\d{2}$/.test(time.value())) bad(time, 'Escolha o horário.');
         var d = Number(dur.value());
@@ -137,12 +180,12 @@
         clear(list);
         if (!r.has_hours) {
           info.textContent = '';
-          list.appendChild(UI.empty('clock', 'Defina seus horários de atendimento', 'Os horários livres saem dos dias e horas em que você atende. Configure na aba Horários da agenda.',
+          list.appendChild(UI.empty('clock', 'Defina seus horários de atendimento', null,
             h('a', { class: 'btn auto', href: '#/agenda?aba=ajustes', onclick: function () { sh.close('go'); } }, 'Abrir horários')));
           return;
         }
-        info.textContent = 'Consultas de ' + r.duration + ' minutos. Toque num horário para marcar.';
-        if (!r.days.length) { list.appendChild(UI.empty('calendar-x', 'Sem horário livre nesse período', 'Tente um período maior ou ajuste seus horários de atendimento.')); return; }
+        info.textContent = 'Consultas de ' + r.duration + ' minutos.';
+        if (!r.days.length) { list.appendChild(UI.empty('calendar-x', 'Sem horário livre nesse período', null)); return; }
         r.days.forEach(function (d) {
           list.appendChild(h('div', { class: 'group-title' }, T.dayLabel(d.day)));
           list.appendChild(h('div', { class: 'slot-grid', role: 'group', 'aria-label': 'Horários de ' + T.dayLabel(d.day) }, d.slots.map(function (hm) {
@@ -246,7 +289,7 @@
         sub.textContent = st.reason === 'no_consent' ? 'Sem gravação: o(a) paciente não autorizou ou desligou em Conta.' : Recorder.errorText(new Error('recording_not_allowed:' + st.reason));
         return;
       }
-      sub.textContent = a.mode === 'online' ? 'Grava pelo microfone. Deixe a chamada no viva-voz para pegar a voz do(a) paciente.' : 'Grava o áudio só para transcrever. O áudio é apagado depois.';
+      sub.textContent = '';
       go(function () {
         closeSheet();
         Recorder.askFirst().then(function (yes) {
@@ -280,7 +323,7 @@
         row('user-x', 'Marcar falta', 'O(a) paciente não compareceu', function () { sh.close('go'); noShowSheet(a, reload); });
       }
       row('pencil', 'Remarcar ou editar', a.series_after > 0 ? 'Só esta, ou esta e as próximas' : 'Mudar dia, horário, tipo ou valor', function () { sh.close('go'); S.newAppointmentSheet({ appt: a, onDone: reload }); });
-      if (a.mode === 'online' && a.meeting_url) rows.push(h('a', { class: 'item', href: a.meeting_url, target: '_blank', rel: 'noopener' }, h('span', { class: 'ico-box' }, UI.svg('video', 20)), h('span', null, h('span', { class: 't' }, 'Abrir a videochamada'), h('span', { class: 's' }, 'Abre o link em outra aba'))));
+      if (a.mode === 'online' && a.meeting_url) rows.push(h('a', { class: 'item', href: a.meeting_url, target: '_blank', rel: 'noopener' }, h('span', { class: 'ico-box' }, UI.svg('video', 20)), h('span', null, h('span', { class: 't' }, 'Abrir a videochamada'), null)));
       if (future) row('calendar-x', a.series_after > 0 ? 'Cancelar só esta' : 'Cancelar consulta', 'Avisa o(a) paciente', function () {
         sh.close('go');
         reasonSheet({ title: 'Cancelar a consulta', text: a.full_name + ', ' + T.whenLabel(a.starts_at) + '. O(a) paciente é avisado(a).', ok: 'Cancelar consulta', danger: true, placeholder: 'Ex.: preciso remarcar, desculpe o transtorno.',
@@ -351,7 +394,7 @@
       var asks = v.pending.filter(function (a) { return a.status === 'requested'; }), waiting = v.pending.filter(function (a) { return a.status === 'reschedule_proposed'; });
       state.setCount(asks.length);
       if (!asks.length && !waiting.length) {
-        box.appendChild(UI.empty('inbox', 'Nenhum pedido agora', 'Quando um paciente pedir uma consulta, ela aparece aqui para você aprovar, recusar ou sugerir outro horário.'));
+        box.appendChild(UI.empty('inbox', 'Nenhum pedido agora', null));
         return;
       }
       asks.forEach(function (a) {
@@ -561,7 +604,7 @@
         }).catch(function (er) { UI.busy(go, false); Diag.error('fechar-dias', er); UI.toast(UI.errorText(er, 'Não foi possível fechar agora.')); });
       } });
       s3 = UI.sheet({ title: 'Fechar dias', small: true, onClose: bye,
-        content: [h('p', { class: 'small muted' }, 'Nesses dias você não atende e os pacientes não conseguem pedir horário.'), h('div', { class: 'grid2' }, from.el, to.el), chips.el, other.el,
+        content: [null, h('div', { class: 'grid2' }, from.el, to.el), chips.el, other.el,
           h('div', { class: 'dialog-actions' }, go)] });
     }
 
@@ -601,7 +644,7 @@
             if (cell) cell.classList.add('picked');
             setTimeout(function () { cur = d; view = 'dia'; seg.set('dia'); draw(); }, cell ? 160 : 0);
           }
-          body.appendChild(h('div', { class: 'row gmon-tools' }, h('p', { class: 'small muted grow mb0' }, 'Segure e arraste pelos dias para fechar (férias, recesso).'),
+          body.appendChild(h('div', { class: 'row gmon-tools' }, null,
             UI.button('Fechar dias', { variant: 'ghost', auto: true, icon: 'calendar-x', onclick: function () { closeDaysSheet(T.today(), T.today()); } })));
           body.appendChild(h('div', { class: 'gmon-heads', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4, 5, 6].map(function (i) { return h('span', null, T.WEEK3[i]); })));
           var grid = h('div', { class: 'gmon', role: 'grid', 'aria-label': titleTxt.textContent });
@@ -776,7 +819,7 @@
         body.appendChild(scroller);
         wireZoom(scroller);
         var count = perDay.reduce(function (n, p) { return n + p.items.length; }, 0);
-        body.appendChild(h('p', { class: 'muted small center mt8' }, (count ? '' : (view === 'semana' ? 'Nenhuma consulta nesta semana. ' : 'Nenhuma consulta neste dia. ')) + 'Toque num horário para marcar ou segure e arraste para escolher vários. Use dois dedos para aproximar.'));
+        if (!count) body.appendChild(h('p', { class: 'muted small center mt8' }, view === 'semana' ? 'Nenhuma consulta nesta semana.' : 'Nenhuma consulta neste dia.'));
         /* rola até perto de agora (hoje) ou da primeira consulta */
         var target = days.indexOf(T.today()) >= 0 ? minOf(Date.now(), T.today()) - 60 : (all.length ? Math.min.apply(null, all.map(function (x) { return x.s; })) - 30 : lo);
         setTimeout(function () { scroller.scrollTop = Math.max(0, (Math.max(lo, target) - lo) / 60 * hp()); }, 0);
@@ -930,7 +973,7 @@
           .catch(function (e) { saving = false; again = false; UI.busy(save, false); Diag.error('salvar-agenda', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora.'))); });
       }
       var form = h('form', { novalidate: true, onsubmit: function (ev) { ev.preventDefault(); clearTimeout(timer); doSave(); } },
-        h('section', { class: 'card' }, h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Receber pedidos de consulta pelo Senso'), h('span', { class: 's' }, 'Seus pacientes confirmados escolhem um horário livre e você aprova.')), enabled.el),
+        h('section', { class: 'card' }, h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Receber pedidos de consulta pelo Senso'), null), enabled.el),
           h('div', { class: 'mt16' }, inP.el, onl.el)),
         h('section', { class: 'card' }, h('h2', null, 'Horários de atendimento'), hoursBox, h('div', { class: 'mt16' }, preset)),
         h('section', { class: 'card' }, h('h2', null, 'Regras dos pedidos de consulta'), sess.el, buf.el, step.el, notice.el, ahead.el),
@@ -1007,8 +1050,8 @@
       holder.appendChild(h('div', { class: 'card' }, h('div', { class: 'row-gap' }, st.el, h('b', null, Charts.fmt1(r.avg))), h('h2', { class: 'mt16' }, 'Como ficaram as notas'),
         Charts.bars([5, 4, 3, 2, 1].map(function (s) { return { label: s + (s === 1 ? ' estrela' : ' estrelas'), value: (r.distribution || {})[s] || 0 }; }), { max: Math.max(1, r.count), int: true, label: 'Quantidade de avaliações por nota' })));
       var good = S.reviewTagBars ? S.reviewTagBars(r.tags, 'good') : null, bad = S.reviewTagBars ? S.reviewTagBars(r.tags, 'bad') : null;
-      if (good) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Seus pontos fortes'), h('p', { class: 'small muted' }, 'O que os pacientes mais valorizam, pelas avaliações de 4 e 5 estrelas.'), good));
-      if (bad) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'O que pode melhorar'), h('p', { class: 'small muted' }, 'Marcado nas avaliações de 1 a 3 estrelas.'), bad));
+      if (good) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Seus pontos fortes'), null, good));
+      if (bad) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'O que pode melhorar'), null, bad));
       var ab = !good && !bad && S.aspectBars ? S.aspectBars(r.aspects) : null;
       if (ab) holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Por aspecto'), ab));
       if (r.by_month && r.by_month.length) {
@@ -1038,7 +1081,7 @@
     var holder = h('section', { class: 'card' }, UI.loading());
     API.pro.contact().then(function (c) {
       clear(holder);
-      var phone = UI.phoneField({ label: 'WhatsApp que seus pacientes vão usar', value: c.whatsapp_phone || c.suggested_phone || '', hint: 'Com DDD.' });
+      var phone = UI.phoneField({ label: 'WhatsApp que seus pacientes vão usar', value: c.whatsapp_phone || c.suggested_phone || '' });
       var on = UI.toggle({ value: c.whatsapp_enabled, label: 'Mostrar o botão “Falar com meu psicólogo(a)” para meus pacientes' });
       var general = h('div', { 'aria-live': 'polite' });
       var btn = UI.button('Salvar', { type: 'submit' });
@@ -1085,7 +1128,7 @@
       }
       say(!!(st && st.on));
       holder.appendChild(h('div', { class: 'row' }, h('span', { class: 'ico-box' }, UI.svg('bell-ring', 22)), h('div', { class: 'grow' }, h('h2', { class: 'mb0' }, 'Lembrete e atendimento pelo WhatsApp'))));
-      holder.appendChild(h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Lembrete de consulta pelo WhatsApp'), h('span', { class: 's' }, 'Sai sozinho. Você também liga ou desliga por paciente, na ficha dele.')), t.el));
+      holder.appendChild(h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Lembrete de consulta pelo WhatsApp'), null), t.el));
       holder.appendChild(status);
       /* antecedência (30/11) e personalizada em minutos, horas ou dias (14/12) */
       var HRS = [['120', '2 horas antes'], ['360', '6 horas antes'], ['720', '12 horas antes'], ['1440', '1 dia antes'], ['2880', '2 dias antes'], ['custom', 'Personalizado']];
@@ -1106,7 +1149,7 @@
           .catch(function (e) { UI.busy(saveC, false); Diag.error('wa-antecedencia', e); UI.toast(UI.errorText(e, 'Não foi possível salvar agora.')); });
       } });
       var customBox = h('div', { class: isPreset ? 'hide' : '' }, h('div', { class: 'grid2' }, num.el, unit.el),
-        h('p', { class: 'small muted' }, 'De 15 minutos a 7 dias. Lembrete curto pode chegar até alguns minutos depois do horário escolhido.'), saveC);
+        null, saveC);
       function leadText(m) { var u = unitOf(m), n = m / u; return n + ' ' + (u === 1440 ? (n === 1 ? 'dia' : 'dias') : u === 60 ? (n === 1 ? 'hora' : 'horas') : 'minutos'); }
       lead.input.addEventListener('change', function () {
         var v = lead.input.value;

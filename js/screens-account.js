@@ -40,9 +40,9 @@
     UI.sheet({ title: 'Aviso por WhatsApp', content: body });
     API.wa.optin().then(function (st) {
       clear(body);
-      var phone = UI.phoneField({ label: 'WhatsApp para receber', value: st.phone || st.suggested_phone || (ctx.me.profile.phone || ''), hint: 'Com DDD.' });
+      var phone = UI.phoneField({ label: 'WhatsApp para receber', value: st.phone || st.suggested_phone || (ctx.me.profile.phone || '') });
       var status = h('p', { class: 'small muted', 'aria-live': 'polite' });
-      function say(on) { status.textContent = on ? 'Ligado. Para parar, desligue aqui ou responda SAIR no WhatsApp.' : 'Desligado. Você não recebe lembretes por WhatsApp.'; }
+      function say(on) { status.textContent = on ? 'Ligado' : 'Desligado'; }
       var t = UI.toggle({ value: !!st.on, label: 'Receber lembretes por WhatsApp', onChange: function (v) {
         if (v && !UI.phoneOk(phone.value())) { phone.setError('Digite o número com DDD.'); phone.input.focus(); return Promise.reject(new Error('cancelled')); }
         return API.wa.setOptin(v, phone.value().trim()).then(function () { say(v); UI.toast(v ? 'Lembretes ligados.' : 'Lembretes desligados.', 'circle-check'); })
@@ -56,7 +56,7 @@
           h('li', null, 'A mensagem não diz com quem é nem o motivo. O envio passa pelo WhatsApp (Meta).'),
           h('li', null, 'Por esse número você também pode mandar "oi" para pedir consulta, trocar o horário ou cancelar.')),
         phone.el,
-        h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Receber lembretes por WhatsApp'), h('span', { class: 's' }, 'Você pode desligar quando quiser.')), t.el),
+        h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Receber lembretes por WhatsApp'), null), t.el),
         status));
     }).catch(function (e) { Diag.error('wa-aceite', e); clear(body); body.appendChild(UI.notice('bad', 'Não foi possível carregar agora.')); });
   };
@@ -69,7 +69,7 @@
     var birth = isPat ? UI.field({ label: 'Data de nascimento', type: 'date', autocomplete: 'bday', required: true, max: today, min: '1900-01-01', value: p.birth_date || '' }) : null;
     var gName = isPat ? UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120, value: p.guardian_name || '' }) : null;
     var gPhone = isPat ? UI.phoneField({ label: 'Celular do responsável', value: p.guardian_phone || '' }) : null;
-    var minorBox = isPat ? h('div', { class: 'hide' }, UI.notice('info', 'Para menores de 18 anos, o contato de um responsável é necessário.'), gName.el, gPhone.el) : null;
+    var minorBox = isPat ? h('div', { class: 'hide' }, null, gName.el, gPhone.el) : null;
     function isMinor() { if (!isPat) return false; var a = UI.ageFrom(birth.value()); return a !== null && a >= 0 && a < 18; }
     function checkAge() { if (minorBox) minorBox.classList.toggle('hide', !isMinor()); }
     if (isPat) { birth.input.addEventListener('input', checkAge); birth.input.addEventListener('change', checkAge); checkAge(); }
@@ -140,9 +140,9 @@
         .catch(function () { UI.busy(others, false); UI.toast('Não deu para desconectar agora.'); });
     } });
     return S.authPage([S.statusIcon('circle-check'), h('h1', null, 'Senha alterada'),
-      h('p', { class: 'lead' }, 'Pronto, sua senha nova já vale. Se você não reconhece essa troca, fale com o suporte agora.'),
+      h('p', { class: 'lead' }, 'Se você não reconhece essa troca, fale com o suporte agora.'),
       h('a', { class: 'btn', href: '#/inicio' }, 'Continuar'),
-      h('div', { class: 'row-actions' }, others, h('p', { class: 'small muted center mb0' }, 'Quem estiver usando sua conta em outro aparelho fica de fora.'))]);
+      h('div', { class: 'row-actions' }, others)]);
   };
 
   /* ---------------------------------------------------------------- boas-vindas (e-mail confirmado) e e-mail novo */

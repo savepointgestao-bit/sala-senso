@@ -159,6 +159,65 @@
     f.input.addEventListener('input', function () { var v = formatCpf(f.input.value); if (v !== f.input.value) f.input.value = v; });
     return f;
   }
+  /* Falar em vez de digitar (16/12): no app, o reconhecimento de voz do Android; no navegador, o do navegador (Chrome). Sem custo.
+     Devolve null se o aparelho nao tem. onText(texto final); onState('on' | 'off'). */
+  function voiceSupported() {
+    if (window.Native && Native.canListen && Native.canListen()) return 'native';
+    return (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'web' : null;
+  }
+  function micButton(o) {
+    var kind = voiceSupported();
+    if (!kind) return null;
+    var on = false, rec = null;
+    var b = h('button', { type: 'button', class: 'mic-btn', 'aria-pressed': 'false', 'aria-label': o.label || 'Falar em vez de digitar', onclick: function () { if (on) stop(); else start(); } },
+      UI.svg('mic', 18), h('span', { class: 'mic-lbl' }, o.text || 'Falar'));
+    function set(v) {
+      on = v; b.setAttribute('aria-pressed', v ? 'true' : 'false'); b.classList.toggle('on', v);
+      b.lastChild.textContent = v ? 'Ouvindo... toque para parar' : (o.text || 'Falar');
+      if (o.onState) o.onState(v ? 'on' : 'off');
+    }
+    function fail(code) {
+      set(false);
+      var msg = code === 'perm' || code === 'not-allowed' || code === '9' ? 'Libere o microfone para o Senso para falar em vez de digitar.'
+        : (code === '7' || code === 'no-speech' || code === '6' ? 'Não ouvi nada. Toque em Falar e tente de novo.' : 'Não deu para ouvir agora. Tente de novo.');
+      UI.toast(msg, 'mic');
+    }
+    function start() {
+      set(true);
+      if (kind === 'native') {
+        Native.listen(function (type, text) {
+          if (type === 'final') { if (text) o.onText(text); set(false); }
+          else if (type === 'partial' && o.onPartial) o.onPartial(text);
+          else if (type === 'error') fail(text);
+        });
+        return;
+      }
+      var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+      rec = new R(); rec.lang = 'pt-BR'; rec.interimResults = !!o.onPartial; rec.continuous = false;
+      rec.onresult = function (ev) {
+        var r = ev.results[ev.results.length - 1];
+        if (r.isFinal) o.onText(r[0].transcript); else if (o.onPartial) o.onPartial(r[0].transcript);
+      };
+      rec.onerror = function (ev) { fail(ev.error); };
+      rec.onend = function () { if (on) set(false); };
+      try { rec.start(); } catch (e) { fail('start'); }
+    }
+    function stop() {
+      if (kind === 'native') Native.stopListen(); else if (rec) try { rec.stop(); } catch (e) { /* ignore */ }
+      set(false);
+    }
+    return b;
+  }
+  /* Junta o texto falado ao fim de um campo (com espaco e primeira letra maiuscula quando comeca frase). */
+  function appendSpoken(input, text) {
+    var t = String(text || '').trim();
+    if (!t) return;
+    var cur = input.value.replace(/\s+$/, '');
+    if (!cur || /[.!?]$/.test(cur)) t = t.charAt(0).toUpperCase() + t.slice(1);
+    input.value = cur ? cur + ' ' + t : t;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   /* Numero para o link do WhatsApp: so digitos, com 55 na frente. */
   function waNumber(raw) {
     var d = digits(raw).replace(/^0+/, '');
@@ -250,17 +309,45 @@
      No celular o relógio do Android às vezes não devolvia o horário escolhido. Agora todo campo de horário abre esta janela,
      com hora, minuto e o botão Salvar. No computador o campo continua normal (dá para digitar). */
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  /* Roda de rolagem (hora ou minuto), como no despertador do celular (25/12). */
+  function wheel(values, cur, label) {
+    var ROW = 44, idx = Math.max(0, values.indexOf(cur));
+    var col = h('div', { class: 'tw-col', tabindex: '0', role: 'spinbutton', 'aria-label': label, 'aria-valuemin': String(values[0]), 'aria-valuemax': String(values[values.length - 1]) });
+    var items = values.map(function (v, i) { return h('div', { class: 'tw-it', onclick: function () { go(i, true); } }, pad2(v)); });
+    items.forEach(function (it) { col.appendChild(it); });
+    var t = null;
+    function mark() {
+      items.forEach(function (it, i) { it.classList.toggle('on', i === idx); });
+      col.setAttribute('aria-valuenow', String(values[idx])); col.setAttribute('aria-valuetext', pad2(values[idx]));
+    }
+    function go(i, smooth) {
+      idx = Math.max(0, Math.min(values.length - 1, i)); mark();
+      try { col.scrollTo({ top: idx * ROW, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { col.scrollTop = idx * ROW; }
+    }
+    col.addEventListener('scroll', function () {
+      var i = Math.round(col.scrollTop / ROW);
+      if (i !== idx && i >= 0 && i < values.length) { idx = i; mark(); }
+      clearTimeout(t); t = setTimeout(function () { if (Math.abs(col.scrollTop - idx * ROW) > 1) go(idx, true); }, 140);
+    }, { passive: true });
+    col.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowUp') { ev.preventDefault(); go(idx - 1, true); }
+      else if (ev.key === 'ArrowDown') { ev.preventDefault(); go(idx + 1, true); }
+    });
+    mark();
+    var tries = 0;
+    (function place() { if (col.offsetHeight) { col.scrollTop = idx * ROW; return; } if (++tries < 40) setTimeout(place, 25); })();
+    var box = h('div', { class: 'tw' }, h('span', { class: 'lbl' }, label), h('div', { class: 'tw-win' }, col));
+    return { el: box, col: col, get: function () { return values[idx]; } };
+  }
   function timeSheet(input) {
     var cur = /^\d{2}:\d{2}/.test(input.value) ? input.value.slice(0, 5) : '';
     var hh = cur ? +cur.slice(0, 2) : 9, mm = cur ? +cur.slice(3, 5) : 0;
     var lbl = (input.id && document.querySelector('label[for="' + input.id + '"]')) || null;
     var title = (lbl ? lbl.childNodes[0] && lbl.childNodes[0].textContent : '') || input.getAttribute('aria-label') || 'Horário';
-    var hourSel = h('select', { 'aria-label': 'Hora' }), minSel = h('select', { 'aria-label': 'Minuto' });
-    for (var i = 0; i < 24; i++) hourSel.appendChild(h('option', { value: String(i) }, pad2(i)));
     var mins = []; for (var m = 0; m < 60; m += 5) mins.push(m);
     if (mins.indexOf(mm) < 0) { mins.push(mm); mins.sort(function (a, b) { return a - b; }); }
-    mins.forEach(function (x) { minSel.appendChild(h('option', { value: String(x) }, pad2(x))); });
-    hourSel.value = String(hh); minSel.value = String(mm);
+    var hrs = []; for (var i = 0; i < 24; i++) hrs.push(i);
+    var hourW = wheel(hrs, hh, 'Hora'), minW = wheel(mins, mm, 'Minuto');
     var s;
     function put(v) {
       input.value = v;
@@ -268,12 +355,11 @@
       input.dispatchEvent(new Event('change', { bubbles: true }));
       s.close('done');
     }
-    var save = UI.button('Salvar', { onclick: function () { put(pad2(+hourSel.value) + ':' + pad2(+minSel.value)); } });
+    var save = UI.button('Salvar', { onclick: function () { put(pad2(hourW.get()) + ':' + pad2(minW.get())); } });
     var clearBtn = !input.required && cur ? UI.button('Limpar', { variant: 'ghost', onclick: function () { put(''); } }) : null;
     s = sheet({ title: title, small: true, content: [
-      h('div', { class: 'time-pick' }, h('label', { class: 'time-col' }, h('span', { class: 'lbl' }, 'Hora'), hourSel), h('b', { class: 'time-sep', 'aria-hidden': 'true' }, ':'),
-        h('label', { class: 'time-col' }, h('span', { class: 'lbl' }, 'Minuto'), minSel)),
-      h('div', { class: 'dialog-actions' }, save, clearBtn)], focus: hourSel });
+      h('div', { class: 'time-pick' }, hourW.el, h('b', { class: 'time-sep', 'aria-hidden': 'true' }, ':'), minW.el),
+      h('div', { class: 'dialog-actions' }, save, clearBtn)], focus: hourW.col });
   }
   var coarse = false;
   try { coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* ignore */ }
@@ -286,14 +372,17 @@
   }
 
   /* Avaliação da sessão com estrelas e tags (15/12). online: só aparece em consulta online. */
+  /* Avaliacao (25/12): os mesmos 6 nomes nos dois lados; o lado de melhoria tem chaves proprias para a contagem. */
   var REVIEW_TAGS = {
-    good: [['acolhimento', 'Acolhimento'], ['pontualidade', 'Pontualidade'], ['escuta', 'Escuta'], ['clareza', 'Clareza'], ['espaco_fala', 'Espaço de fala'],
-      ['ritmo', 'Ritmo'], ['conexao', 'Conexão'], ['audio_video', 'Qualidade de áudio e vídeo', 'online']],
-    bad: [['atraso', 'Atraso'], ['problema_audio_video', 'Problema de áudio/vídeo', 'online'], ['conexao_instavel', 'Conexão instável', 'online']]
+    good: [['acolhimento', 'Acolhimento'], ['pontualidade', 'Pontualidade'], ['escuta', 'Escuta'], ['clareza', 'Orientações claras'],
+      ['internet', 'Conexão de internet', 'online'], ['audio_video', 'Qualidade de áudio e vídeo', 'online']],
+    bad: [['falta_acolhimento', 'Acolhimento'], ['atraso', 'Pontualidade'], ['falta_escuta', 'Escuta'], ['orientacoes_confusas', 'Orientações claras'],
+      ['conexao_instavel', 'Conexão de internet', 'online'], ['problema_audio_video', 'Qualidade de áudio e vídeo', 'online']]
   };
-  function reviewTagName(k) { var all = REVIEW_TAGS.good.concat(REVIEW_TAGS.bad); for (var i = 0; i < all.length; i++) if (all[i][0] === k) return all[i][1]; return k; }
+  var REVIEW_TAG_OLD = { ritmo: 'Ritmo', espaco_fala: 'Espaço de fala', conexao: 'Conexão' };   /* sairam da lista; avaliacoes antigas ainda mostram o nome */
+  function reviewTagName(k) { var all = REVIEW_TAGS.good.concat(REVIEW_TAGS.bad); for (var i = 0; i < all.length; i++) if (all[i][0] === k) return all[i][1]; return REVIEW_TAG_OLD[k] || k; }
 
-  Object.assign(UI, { REVIEW_TAGS: REVIEW_TAGS, reviewTagName: reviewTagName, timeSheet: timeSheet, sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, cpfField: cpfField, cpfOk: cpfOk, cpfDigits: cpfDigits, formatCpf: formatCpf, waNumber: waNumber, waLink: waLink, copyText: copyText,
+  Object.assign(UI, { REVIEW_TAGS: REVIEW_TAGS, reviewTagName: reviewTagName, timeSheet: timeSheet, sheet: sheet, confirmBox: confirmBox, stars: stars, clear: clear, formatPhone: formatPhone, phoneOk: phoneOk, phoneField: phoneField, micButton: micButton, appendSpoken: appendSpoken, voiceSupported: voiceSupported, cpfField: cpfField, cpfOk: cpfOk, cpfDigits: cpfDigits, formatCpf: formatCpf, waNumber: waNumber, waLink: waLink, copyText: copyText,
     tabs: tabs, empty: empty, pageHead: pageHead, loading: loading, errorText: errorText, digits: digits,
     dt: { parts: parts, dayOf: dayOf, hmOf: hmOf, today: todaySP, addDays: addDays, dow: dowOf, at: atSP, dayLabel: dayLabel, whenLabel: whenLabel, monthName: monthName, ageOn: ageOn, MONTHS: MONTHS, MON3: MON3, WEEK: WEEK, WEEK3: WEEK3 },
     money: money });

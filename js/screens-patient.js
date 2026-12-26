@@ -25,12 +25,12 @@
     var node = S.shell(ctx, 'psicologo', [UI.pageHead('Meu psicólogo(a)'), holder]);
 
     function proCard(x, contact) {
-      var modeNote = h('p', { class: 'group-hint', 'aria-live': 'polite' }, SHARE_TEXT[x.mode || 'ask']);
+      var modeNote = h('span');   /* sem texto explicando cada opção (25/12) */
       var cur = x.mode || 'ask';
       var seg = UI.segmented({ label: 'Compartilhar o diário com ' + x.name, value: cur, options: SHARE_MODES, onChange: function (v) {
         var prev = cur;
         API.sharing.setMode(x.professional_id, v).then(function () {
-          cur = v; modeNote.textContent = SHARE_TEXT[v];
+          cur = v;
           UI.toast(v === 'always' ? 'Os próximos textos serão compartilhados.' : (v === 'never' ? 'Seus textos ficam só com você.' : 'Vamos perguntar depois de cada registro.'), 'circle-check');
         }).catch(function (e) { seg.set(prev); UI.toast(UI.errorText(e)); });
       } });
@@ -71,7 +71,7 @@
           h('li', null, UI.svg('user', 18), 'Ele(a) passa a ver seu nome, celular, e-mail e data de nascimento.'),
           h('li', null, UI.svg('smile', 18), 'Ele(a) acompanha o humor, a energia e a ansiedade que você registrar.'),
           h('li', null, UI.svg('lock', 18), 'O texto do diário só vai para ele(a) se você escolher compartilhar.')),
-        h('p', { class: 'small muted' }, 'Aceite só se você é paciente dele(a). Dá para desvincular quando quiser.'),
+        null,
         general, h('div', { class: 'stack-btns' }, yes, no));
     }
 
@@ -85,7 +85,7 @@
       return h('section', { class: 'card pro-card', 'aria-label': 'Pedido enviado para ' + q.name },
         h('div', { class: 'invite-who' }, UI.avatar(q.name, { size: 'lg' }),
           h('div', { class: 'grow' }, h('b', null, q.name), h('div', { class: 'muted small' }, crp(q)))),
-        UI.notice('warn', h('span', null, h('b', null, 'Pedido enviado. '), 'Quem vincula é o seu psicólogo(a): assim que ' + UI.firstName(q.name) + ' aceitar, vocês ficam conectados e avisamos você.')),
+        UI.notice('warn', h('span', null, h('b', null, 'Pedido enviado.'))),
         h('div', { class: 'row-actions' }, cancel));
     }
 
@@ -99,7 +99,7 @@
       sent.forEach(function (q) { holder.appendChild(sentCard(q)); });
       if (!list.length && !reqs.length) {
         var ph = ctx.me.profile.phone;
-        holder.appendChild(UI.empty('heart-handshake', 'Você ainda não está vinculado(a)', 'Seu psicólogo(a) procura você pelo celular da sua conta e você aceita aqui, ou manda um link de cadastro.'));
+        holder.appendChild(UI.empty('heart-handshake', 'Você ainda não está vinculado(a)', null));
         holder.appendChild(h('div', { class: 'card' }, h('h2', null, 'Seu celular no Senso'),
           ph ? h('p', { class: 'mb0' }, 'Seu psicólogo(a) precisa ter este número no cadastro: ', h('b', null, UI.formatPhone ? UI.formatPhone(ph) : ph), '. Se for outro, mude em ', h('a', { href: '#/conta' }, 'Conta'), '.')
             : h('p', { class: 'mb0' }, 'Sem um celular na conta, o psicólogo(a) não encontra você. Coloque em ', h('a', { href: '#/conta/dados' }, 'Conta, Meus dados'), '.')));
@@ -377,18 +377,18 @@
         openBtn.classList.toggle('hide', !canBook);
         openBtn.onclick = function () { bookingSheet(psy, reload); };
         if (!psy.length) {
-          holder.appendChild(UI.empty('heart-handshake', 'Primeiro, o seu psicólogo(a) precisa vincular você', 'Com o vínculo você marca consultas por aqui. Veja como ele(a) vincula você.', h('a', { class: 'btn auto', href: '#/psicologo' }, 'Ver como')));
+          holder.appendChild(UI.empty('heart-handshake', 'Primeiro, o seu psicólogo(a) precisa vincular você', null, h('a', { class: 'btn auto', href: '#/psicologo' }, 'Ver como')));
           return;
         }
         waiting.forEach(function (x) {
-          holder.appendChild(UI.notice('warn', h('span', null, h('b', null, 'Aguardando ' + x.full_name + ' conferir o seu cadastro. '), 'Assim que ele(a) confirmar, você pode marcar consultas por aqui e avisamos você.')));
+          holder.appendChild(UI.notice('warn', h('span', null, h('b', null, 'Aguardando ' + x.full_name + ' conferir o seu cadastro.'))));
         });
         if (!canBook && !waiting.length) holder.appendChild(UI.notice('info', 'Seu psicólogo(a) ainda não abriu a agenda para pedidos. Você pode combinar pelo WhatsApp em "Meu psicólogo(a)".'));
         var live = list.filter(function (a) { return ['requested', 'reschedule_proposed'].indexOf(a.status) >= 0 || (a.status === 'scheduled' && !a.past); });
         var hist = list.filter(function (a) { return live.indexOf(a) < 0; });
         live.sort(function (a, b) { return Date.parse(a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at) - Date.parse(b.status === 'reschedule_proposed' ? b.proposed_starts_at : b.starts_at); });
         if (canBook && !live.length && !hist.length) {
-          holder.appendChild(UI.empty('calendar-plus', 'Nenhuma consulta ainda', 'Escolha um horário livre. Seu psicólogo(a) confirma.', h('button', { type: 'button', class: 'btn auto', onclick: function () { bookingSheet(psy, reload); } }, 'Marcar uma consulta')));
+          holder.appendChild(UI.empty('calendar-plus', 'Nenhuma consulta ainda', null, h('button', { type: 'button', class: 'btn auto', onclick: function () { bookingSheet(psy, reload); } }, 'Marcar uma consulta')));
         }
         if (live.length) { holder.appendChild(h('div', { class: 'group-title' }, 'Próximas e pedidos')); live.forEach(function (a) { holder.appendChild(apptCard(a, reload)); }); }
         if (hist.length) { holder.appendChild(h('div', { class: 'group-title' }, 'Histórico')); hist.forEach(function (a) { holder.appendChild(apptCard(a, reload)); }); }

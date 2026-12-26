@@ -49,7 +49,7 @@
       match ? UI.notice('info', h('span', null, 'Parece ser o cadastro de ', h('b', null, match.full_name), ', que você já tem. Se aceitar, a conta se junta a ele.')) : null,
       p.minor ? UI.notice('warn', 'É menor de 18 anos. Depois de aceitar, confirme a autorização do responsável na ficha.') : null,
       sel ? sel.el : null,
-      h('p', { class: 'small muted' }, 'Aceite só se você reconhece essa pessoa como sua paciente. Aceitar já confere o cadastro. ' + leftText(q.expires_at) + '.'),
+      h('p', { class: 'small muted' }, leftText(q.expires_at) + '.'),
       general, h('div', { class: 'btn-row' }, yes, no));
   }
 
@@ -100,8 +100,7 @@
         h('div', { class: 'grow' }, h('b', null, t.from_name), h('div', { class: 'muted small' }, who))),
       h('p', { class: 'lead mt16' }, t.from_name + ' quer encaminhar ', h('b', null, t.patient_name), agePart + ' para você.'),
       t.note ? h('p', { class: 'req-note' }, UI.svg('message-circle', 16), t.note) : null,
-      h('p', { class: 'small muted' }, 'Ao aceitar, o cadastro (nome, nascimento, celular, e-mail e responsável) passa para você já conferido. Prontuário, financeiro, histórico de consultas e o diário do paciente não passam.'),
-      t.has_account ? UI.notice('info', 'O paciente tem conta no Senso. Ao aceitar, mandamos a ele(a) o seu pedido de vínculo, e ele(a) decide.') : null,
+      h('p', { class: 'small muted' }, 'Prontuário, financeiro, histórico de consultas e diário não passam.'),
       t.minor ? UI.notice('warn', 'É menor de 18 anos. Depois de aceitar, confirme a autorização do responsável na ficha.') : null,
       general, h('div', { class: 'btn-row' }, yes, no));
   }
@@ -151,7 +150,7 @@
     var crp = UI.field({ label: 'CRP do colega', inputmode: 'numeric', required: true, placeholder: '06/123456', maxlength: 11 });
     var found = null, lookupBox = h('div', { 'aria-live': 'polite' });
     var searchBtn = UI.button('Buscar colega', { variant: 'ghost', onclick: function () { lookup(); } });
-    var note = UI.field({ label: 'Recado para o colega', type: 'textarea', optional: true, rows: 3, maxlength: 300, hint: 'Sem informação clínica.' });
+    var note = UI.field({ label: 'Recado para o colega', type: 'textarea', optional: true, rows: 3, maxlength: 300 });
     var attest = UI.checkbox({ label: rec.minor
       ? 'Confirmo que o responsável pelo paciente concordou com o encaminhamento e com o envio dos dados de cadastro ao colega.'
       : 'Confirmo que o paciente concordou com o encaminhamento e com o envio dos dados de cadastro ao colega.' });

@@ -375,7 +375,7 @@
     function finish() { if (finished) return; finished = true; if (onDone) onDone(); }
     var msg = 'Código de recuperação do Senso. Guarde em local seguro, fora deste celular: ' + code;
     sh = UI.sheet({ title: 'Código de recuperação', noClose: true, onClose: finish, content: [
-      h('p', { class: 'muted' }, 'Se esquecer o PIN, este código deixa você criar um novo sem perder nada.'),
+      null,
       h('div', { class: 'reccode', 'aria-label': 'Código de recuperação' }, code),
       h('div', { class: 'al-actions' },
         UI.button('Copiar', { variant: 'ghost', icon: 'copy', onclick: function () {
@@ -678,7 +678,7 @@
         kids.push(h('div', { class: 'group' },
           h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('key-round', 20)),
             h('span', { class: 'grow' }, h('span', { class: 't' }, 'Código de recuperação'),
-              h('span', { class: 's' }, rec ? 'Gerado em ' + UI.fmtDate(String(rec.at).slice(0, 10)) + '. Gerar outro invalida o anterior.' : 'Gere um código e guarde fora do celular.')),
+              h('span', { class: 's' }, rec ? 'Gerado em ' + UI.fmtDate(String(rec.at).slice(0, 10)) + '.' : '')),
             h('span', { class: 'badge ' + (rec ? 'ok' : 'warn') + ' tag' }, rec ? 'Gerado' : 'Falta gerar')),
           h('button', { type: 'button', class: 'item', onclick: function () {
             askPin(rec ? 'Gerar novo código' : 'Gerar código').then(function (ok) { if (ok) offerRecovery(reload); });
@@ -698,7 +698,7 @@
           } });
           kids.push(h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('fingerprint', 20)), h('span', { class: 't' }, 'Desbloquear com digital ou rosto'), bio.el)));
         } else if (bs === 'unenrolled') {
-          kids.push(h('p', { class: 'small muted' }, 'Para usar digital ou rosto, cadastre uma nas configurações de segurança do Android.'));
+          kids.push(null);
         }
 
         kids.push(h('div', { class: 'group-title' }, 'Bloquear automaticamente'));
@@ -710,7 +710,7 @@
       var cap = UI.toggle({ value: call('secureOn') !== false, label: 'Bloquear capturas de tela', onChange: function (v) { call('setSecure', !!v); say(true, v ? 'Capturas de tela bloqueadas.' : 'Capturas de tela liberadas.'); } });
       kids.push(h('div', { class: 'group-title' }, 'Privacidade da tela'));
       kids.push(h('div', { class: 'group' }, h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('shield-check', 20)),
-        h('span', { class: 'grow' }, h('span', { class: 't' }, 'Bloquear capturas de tela'), h('span', { class: 's' }, 'Também esconde o conteúdo na lista de apps recentes')), cap.el)));
+        h('span', { class: 'grow' }, h('span', { class: 't' }, 'Bloquear capturas de tela'), null), cap.el)));
       }
       /* o bloqueio é obrigatório desde 08/12: não há mais "Remover" */
       kids.forEach(function (k) { if (k) sh.body.appendChild(k); });

@@ -218,25 +218,24 @@
         L.sumAt = sumAt.input.value; store(L, ctx); soon(true, 400);
       });
       var sumT = UI.toggle({ value: L.sum, label: 'Resumo da agenda do dia', onChange: function (v) { L.sum = v; store(L, ctx); sumBox.classList.toggle('hide', !v); soon(true, 400); } });
-      more.appendChild(h('div', { class: 'group' }, swRow('calendar-days', 'Resumo da agenda do dia', 'Um aviso de manhã com as sessões do dia', sumT)));
+      more.appendChild(h('div', { class: 'group' }, swRow('calendar-days', 'Resumo da agenda do dia', null, sumT)));
       more.appendChild(sumBox);
     }
 
-    var nmT = UI.toggle({ value: L.nm, label: pro ? 'Mostrar o nome do paciente no aviso' : 'Mostrar o nome do psicólogo(a) no aviso', onChange: function (v) { L.nm = v; store(L, ctx); soon(true, 400); } });
-    more.appendChild(h('div', { class: 'group' }, swRow('eye', pro ? 'Mostrar o nome do paciente no aviso' : 'Mostrar o nome do psicólogo(a) no aviso',
-      'Desligado, o aviso mostra só o horário. Na tela bloqueada o Android mostra apenas "Você tem um lembrete".', nmT)));
+    /* paciente: sem a opcao do nome do psicologo no aviso (25/12, o paciente tem um psicologo so); o aviso mostra so o horario */
+    if (pro) {
+      var nmT = UI.toggle({ value: L.nm, label: 'Mostrar o nome do paciente no aviso', onChange: function (v) { L.nm = v; store(L, ctx); soon(true, 400); } });
+      more.appendChild(h('div', { class: 'group' }, swRow('eye', 'Mostrar o nome do paciente no aviso', null, nmT)));
+    } else if (L.nm) { L.nm = false; store(L, ctx); }
 
     more.appendChild(h('div', { class: 'al-actions' }, UI.button('Enviar aviso de teste', { variant: 'ghost', icon: 'bell', onclick: function () {
       if (status() !== 'ok') { UI.toast('As notificações do Senso estão desligadas no Android.'); return; }
       call('testNotification');
     } })));
-    more.appendChild(h('p', { class: 'small muted' }, 'Alguns celulares (Xiaomi, Samsung, Motorola) fecham apps para economizar bateria. Se os avisos atrasarem ou não chegarem, libere o Senso em Configurações, Bateria, "Sem restrições".'));
-    more.appendChild(h('p', { class: 'small muted' }, 'Os avisos são refeitos sempre que você abre o app ou muda a agenda. O horário pode variar alguns minutos pela economia de bateria.'));
 
     sh = UI.sheet({ title: 'Lembretes', onClose: function () { window.__notifPerm = function () { /* sem uso fora desta tela */ }; refresh(); }, content: [
       h('div', { class: 'rem-all' },
-        h('p', { class: 'muted' }, pro ? 'Receba um aviso antes de cada sessão. Os avisos são feitos no próprio celular, a partir da sua agenda.' : 'Receba um aviso antes de cada consulta marcada. Os avisos são feitos no próprio celular.'),
-        h('div', { class: 'group' }, swRow('bell', 'Lembretes neste celular', 'Precisa da permissão de notificações do Android', onT)),
+        h('div', { class: 'group' }, swRow('bell', 'Lembretes neste celular', null, onT)),
         warn, more)] });
     paint();
     return sh;

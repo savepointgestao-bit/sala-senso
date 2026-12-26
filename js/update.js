@@ -33,7 +33,7 @@
       content: [
         h('p', { class: 'muted' }, 'A versão ' + v.versao + ' está disponível. Você tem a ' + cur + '.'),
         notes.length ? h('ul', { class: 'upd-notes' }, notes.map(function (t) { return h('li', null, t); })) : null,
-        h('p', { class: 'small muted' }, 'O download abre no navegador. Depois é só tocar em Instalar. Seus dados continuam no app.'),
+        null,
         h('div', { class: 'dialog-actions' }, go, later)
       ] });
   }

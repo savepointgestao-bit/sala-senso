@@ -25,7 +25,7 @@
       { id: 'voo', icon: 'bird', title: 'Voo', game: true },
       { id: 'memoria', icon: 'copy', title: 'Memória', game: true }] },
     { id: 'estudo', icon: 'graduation-cap', title: 'Estudo', text: 'Aprender sobre a mente e o cuidado com ela, no seu ritmo.', items: [
-      { id: 'cursos', icon: 'graduation-cap', title: 'Cursos básicos', text: 'Aulas curtas sobre saúde mental, com certificado visual. O certificado não tem validade oficial.', soon: true },
+      { id: 'cursos', icon: 'graduation-cap', title: 'Cursos básicos', text: 'Aulas curtas sobre saúde mental', soon: true },
       { id: 'cartoes', icon: 'book-open', title: 'Cartões de estudo', text: 'Perguntas e respostas rápidas para fixar o que você aprendeu.', soon: true }] },
     { id: 'relaxar', icon: 'leaf', title: 'Relaxar', text: 'Exercícios para acalmar o corpo e a cabeça.', items: [
       { id: 'respirar', icon: 'wind', title: 'Respiração guiada', text: 'Quatro segundos para encher, seis para soltar. Segue o círculo.' },
@@ -59,7 +59,7 @@
     return S.shell(ctx, 'lab', [UI.pageHead('Lab', 'Uma área só sua para cuidar da cabeça entre as sessões. Seu psicólogo(a) não tem acesso.'),
       h('div', { class: 'lab-grid' }, cards),
       h('div', { class: 'card lab-idea' }, h('span', { class: 'ico-box' }, UI.svg('lightbulb', 22)),
-        h('div', { class: 'grow' }, h('b', null, 'Tem uma ideia para o Lab?'), h('p', { class: 'muted small mb0' }, 'Jogo, exercício ou curso que você gostaria de ver aqui. Conte pelo Suporte.')),
+        h('div', { class: 'grow' }, h('b', null, 'Tem uma ideia para o Lab?'), null),
         h('a', { class: 'btn ghost sm auto', href: '#/suporte' }, 'Contar'))]);
   };
 

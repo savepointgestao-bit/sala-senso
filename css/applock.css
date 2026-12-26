@@ -35,7 +35,7 @@ body.is-locked { overflow: hidden; }
 .reccode { font: 700 1.45rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .1em; text-align: center; padding: 1rem .5rem; border: 1.5px dashed var(--line2); border-radius: var(--r-m); background: var(--surface2); user-select: all; word-break: break-all; margin: 0 0 .7rem; }
 
 /* telas Bloqueio do app e Lembretes (dentro de janelas) */
-.al-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
+.al-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .9rem 0 1.4rem; }
 .al-actions .btn { width: auto; flex: 1 1 9rem; }
 .rem-all, .rem-more { display: flex; flex-direction: column; gap: 1rem; }
 .rem-all > p, .rem-all .field, .rem-all .notice, .rem-more > p { margin: 0; }
