@@ -76,6 +76,7 @@
     });
     appts.forEach(function (a) {
       var d = direct[a.id], c = cover[a.id], ps, pd = null, pm = null;
+      a.payId = (d || c) ? (d || c).id : null;
       if (d || c) { ps = 'paid'; pd = (d || c).paidOn; pm = (d || c).method; }
       else if (billable(a) && apptPrice(a) > 0) ps = 'pending';
       else ps = 'none';
@@ -514,6 +515,31 @@
       return tick(null).then(function () { recomputeAll(); var r = f.apply(fin, args); recomputeAll(); return r; });
     };
   });
+
+  /* 31/12: pagamento e recibo de uma consulta, para o paciente (espelha my_appointment_payment) */
+  api.booking.payment = function (id) {
+    return tick(null).then(function () {
+      recomputeAll();
+      var u = core.cur();
+      var a = S.appts.filter(function (x) { return x.id === id; })[0];
+      var r = a ? H.recById(a.recordId) : null;
+      if (!u || !a || !r || r.userId !== u.id) throw pgErr('appointment_not_found');
+      var out = { id: a.id, status: a.status, starts_at: iso(a.startsAt), duration_minutes: a.duration, mode: a.mode,
+        price_cents: apptPrice(a), payment_status: a.paymentStatus, paid_at: a.paidAt ? iso(a.paidAt) : null, pay_method: a.payMethod || null,
+        payment_claimed_at: a.paymentClaimedAt ? iso(a.paymentClaimedAt) : null, receipt: null };
+      if (a.paymentStatus === 'paid' && a.payId) {
+        var rc = liveReceipt(a.payId);
+        if (rc) {
+          var p = H.byId(a.proId), m = (p && p.meta) || {}, st = C.settings[a.proId] || {};
+          out.receipt = { id: rc.id, number: rc.number, issued_on: rc.issuedOn, amount_cents: rc.cents, method: rc.method, canceled: false,
+            payer_name: rc.payerName, payer_cpf: rc.payerCpf, beneficiary_name: rc.benName, beneficiary_cpf: rc.benCpf, referente: rc.ref };
+          out.issuer = { name: m.fullName, email: p ? H.emailOf(p) : null, phone: m.phone || null, crp: (m.crpRegion || '06') + '/' + (m.crpNumber || ''),
+            document: st.document || null, address: st.address || null, city: st.city || null, receipt_footer: st.receipt_footer || null, signature: st.signature || null };
+        }
+      }
+      return out;
+    });
+  };
 
   api._fin = { F: F, recompute: recompute, recomputeAll: recomputeAll, apptPrice: apptPrice, METHODS: METHODS, CATEGORIES: CATEGORIES };
 })();

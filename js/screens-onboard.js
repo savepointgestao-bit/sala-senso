@@ -140,7 +140,7 @@
     var today = UI.today();
     var name = o.nameField || UI.field({ label: 'Nome completo', autocomplete: 'name', required: true, autocapitalize: 'words', maxlength: 120 });
     var phone = UI.phoneField({ label: 'Celular (WhatsApp) com DDD', required: true });
-    var cpf = UI.cpfField({ label: 'CPF', optional: true });
+    var cpf = UI.cpfField({ label: 'CPF', required: true });   /* 31/12: obrigatório para o paciente */
     var birth = UI.field({ label: 'Data de nascimento', type: 'date', autocomplete: 'bday', required: true, max: today, min: '1900-01-01' });
     var gName = UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120 });
     var gPhone = UI.phoneField({ label: 'Celular (WhatsApp) do responsável', required: true });
@@ -187,7 +187,8 @@
       var nm = name.value().trim();
       if (nm.length < 3 || nm.split(/\s+/).length < 2) bad(name, 'Digite nome e sobrenome.');
       if (!UI.phoneOk(phone.value())) bad(phone, 'Digite o celular com DDD.');
-      if (cpf.value().trim() && !UI.cpfOk(cpf.value())) bad(cpf, 'CPF inválido. Confira os números.');
+      if (!cpf.value().trim()) bad(cpf, 'Digite o CPF.');
+      else if (!UI.cpfOk(cpf.value())) bad(cpf, 'CPF inválido. Confira os números.');
       var a = UI.ageFrom(birth.value());
       if (a === null || a < 0 || a > 120) bad(birth, 'Informe a data de nascimento.');
       var minor = isMinor();

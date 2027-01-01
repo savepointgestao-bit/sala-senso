@@ -568,3 +568,10 @@
     transform: none;
   }
 }
+
+/* 31/12: no computador a barra do lado fica parada; só a tela principal rola */
+@media (min-width: 960px) {
+  .app { --side-w: 260px; grid-template-columns: var(--side-w) minmax(0, 1fr); }
+  .side { position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-w); height: auto; z-index: 5; overflow-y: auto; overscroll-behavior: contain; }
+  .app > .side + * , .app > .main { grid-column: 2; }
+}

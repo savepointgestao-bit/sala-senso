@@ -720,12 +720,15 @@
     return sh;
   };
 
-  /* Grupo "Neste celular" da tela Conta. Fora do app devolve null. */
+  /* Linha "Bloqueio do app": fica em Conta, Segurança (30/12). Fora do app devolve null. */
+  S.lockRow = function (ctx) {
+    return h('button', { type: 'button', class: 'item', onclick: function () { S.appSecurity(ctx); } }, h('span', { class: 'ico-box' }, UI.svg('lock', 20)),
+      h('span', { class: 'grow t' }, 'Bloqueio do app'), h('span', { class: 'badge tag ' + (cfg ? 'ok' : '') }, cfg ? 'Ativo' : 'Desligado'), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)));
+  };
+  /* Grupo "Neste celular" de Preferências: só os lembretes. */
   S.deviceGroup = function (ctx) {
-    var rows = [h('button', { type: 'button', class: 'item', onclick: function () { S.appSecurity(ctx); } }, h('span', { class: 'ico-box' }, UI.svg('lock', 20)),
-      h('span', { class: 't' }, 'Bloqueio do app'), h('span', { class: 'badge tag ' + (cfg ? 'ok' : '') }, cfg ? 'Ativo' : 'Desligado'), h('span', { class: 'chev' }, UI.svg('chevron-right', 18)))];
-    if (S.remindersRow) rows.push(S.remindersRow(ctx));
-    return h('div', { class: 'group', id: 'neste-celular' }, rows);
+    var r = S.remindersRow ? S.remindersRow(ctx) : null;
+    return r ? h('div', { class: 'group', id: 'neste-celular' }, r) : null;
   };
 
   /* Botao "Bloquear agora" do cabecalho. */

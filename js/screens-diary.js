@@ -148,7 +148,6 @@
           sh.body.appendChild(h('p', { class: 'mt0' }, choice === 'yes'
             ? 'Este registro e os próximos ficam visíveis para ' + names + '.'
             : 'Não vamos mais perguntar e seus registros ficam só com você.'));
-          sh.body.appendChild(UI.notice('info', h('span', null, 'Você pode mudar isso quando quiser em ', h('b', null, 'Conta, Meu psicólogo(a)'), '.')));
           var ok = UI.button('Entendi', { onclick: function () { sh.close('ok'); } });
           sh.body.appendChild(h('div', { class: 'mt16' }, ok));
           try { ok.focus(); } catch (e) { /* ignore */ }

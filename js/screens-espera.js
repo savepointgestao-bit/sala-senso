@@ -32,7 +32,7 @@
     birth.input.addEventListener('input', checkAge); birth.input.addEventListener('change', checkAge); checkAge();
     var prio = UI.field({ label: 'Prioridade', type: 'select', options: PRIO, value: w.priority || '' });
     var modality = UI.field({ label: 'Modalidade', type: 'select', options: C.opts(C.LABEL.modality, 'Não definida'), value: w.modality || '' });
-    var prefer = UI.field({ label: 'Horário que prefere', optional: true, maxlength: 200, value: w.prefer || '', placeholder: 'Ex.: noites, depois das 19h' });
+    var prefer = UI.field({ label: 'Horário que prefere', optional: true, maxlength: 200, value: w.prefer || '' });
     var referred = UI.field({ label: 'Encaminhado por', optional: true, maxlength: 120, value: w.referred_by || '' });
     var complaint = UI.field({ label: 'Queixa principal', type: 'textarea', optional: true, rows: 3, cls: 'short', maxlength: 4000, value: w.complaint || '' });
     var since = UI.field({ label: 'Na lista desde', type: 'date', required: true, max: today, min: '2000-01-01', value: w.since || today });

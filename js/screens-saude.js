@@ -89,8 +89,7 @@
         clear(holder); holder.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível montar o relatório agora. Tente de novo.')));
       });
     }
-    return S.shell(ctx, 'conta', [UI.backLink('#/conta', 'Conta'), h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, 'Saúde'),
-      h('div', { class: 'sub' }, 'Como está o seu consultório e a sua carga de trabalho'))), holder]);
+    return S.shell(ctx, 'conta', [UI.backLink('#/conta', 'Conta'), h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, 'Saúde'))), holder]);
   };
 
   /* Nota de rodape do aviso (PROVISORIA, o Luis vai reformular): de onde vem a referencia de carga. Nao ha limite oficial. */

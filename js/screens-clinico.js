@@ -215,8 +215,8 @@
   function medForm(R, doc, reload) {
     var d = doc ? doc.data || {} : {}, today = UI.today(), sh;
     var name = UI.field({ label: 'Medicamento', required: true, maxlength: 120, value: d.name || '', autocapitalize: 'sentences' });
-    var dose = UI.field({ label: 'Dose', optional: true, maxlength: 60, value: d.dose || '', placeholder: 'Ex.: 50 mg' });
-    var freq = UI.field({ label: 'Como usa', optional: true, maxlength: 120, value: d.freq || '', placeholder: 'Ex.: 1 vez ao dia, de manhã' });
+    var dose = UI.field({ label: 'Dose', optional: true, maxlength: 60, value: d.dose || '' });
+    var freq = UI.field({ label: 'Como usa', optional: true, maxlength: 120, value: d.freq || '' });
     var reason = UI.field({ label: 'Para que usa', optional: true, maxlength: 120, value: d.reason || '' });
     var presc = UI.field({ label: 'Quem prescreveu', optional: true, maxlength: 120, value: d.prescriber || '', placeholder: 'Nome e CRM' });
     var start = UI.field({ label: 'Início do uso', type: 'date', optional: true, min: '1900-01-01', value: d.start || '' });
@@ -383,7 +383,7 @@
   function planEditor(R, o, reload) {
     var doc = o.doc || null, model = o.model || null, d = doc ? doc.data || {} : {}, today = UI.today(), sh;
     var src = doc ? { title: doc.title, goal: d.goal, items: d.items, guidance: d.guidance } : (model || { title: '', goal: '', items: [], guidance: '' });
-    var title = UI.field({ label: 'Nome do plano', required: true, maxlength: 120, value: src.title || '', placeholder: 'Ex.: Rotina para dormir melhor' });
+    var title = UI.field({ label: 'Nome do plano', required: true, maxlength: 120, value: src.title || '' });
     var goal = UI.field({ label: 'Objetivo', type: 'textarea', rows: 2, cls: 'short', optional: true, maxlength: 2000, value: src.goal || '' });
     var start = UI.field({ label: 'Início', type: 'date', optional: true, min: '1900-01-01', value: doc ? d.start || '' : today });
     var review = UI.field({ label: 'Revisar em', type: 'date', optional: true, min: '1900-01-01', value: doc ? d.review || '' : UI.dt.addDays(today, 14) });

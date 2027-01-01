@@ -236,6 +236,34 @@
     return sh;
   };
 
+  /* 31/12: consulta realizada, o paciente vê se foi paga e abre o recibo */
+  function hasPayView(a) { return a.status === 'done' || a.status === 'no_show' || (a.payment_status === 'paid' && a.status === 'scheduled'); }
+  S.myPaymentSheet = function (a, reload) {
+    var body = h('div', { 'aria-live': 'polite' }, UI.loading());
+    var sh = UI.sheet({ title: 'Consulta de ' + UI.fmtDate(String(a.starts_at).slice(0, 10)), content: body });
+    API.booking.payment(a.id).then(function (p) {
+      UI.clear(body);
+      var C = window.Clinic, st;
+      if (p.payment_status === 'paid') st = ['ok', 'Pago' + (p.paid_at ? ' em ' + UI.fmtDate(String(p.paid_at).slice(0, 10)) : '') + (p.pay_method && C ? ' (' + C.methodLabel(p.pay_method) + ')' : '')];
+      else if (p.payment_status === 'pending') st = p.payment_claimed_at ? ['warn', 'Pagamento avisado, esperando a confirmação'] : ['warn', 'A pagar'];
+      else st = ['', 'Sem cobrança'];
+      var rows = [
+        h('div', { class: 'item flat' }, h('span', { class: 'ico-box' }, UI.svg('calendar-days', 20)), h('span', { class: 'grow' }, h('span', { class: 't' }, UI.dt.whenLabel(p.starts_at)), h('span', { class: 's' }, (MODE[p.mode] || p.mode) + ' · ' + p.duration_minutes + ' min'))),
+        h('div', { class: 'item flat' }, h('span', { class: 'ico-box' }, UI.svg('banknote', 20)), h('span', { class: 'grow' }, h('span', { class: 't' }, p.price_cents != null ? UI.money(p.price_cents) : 'Valor não informado')), h('span', { class: 'badge tag ' + st[0] }, st[1]))
+      ];
+      if (p.payment_status === 'paid') rows.push(h('div', { class: 'item flat' }, h('span', { class: 'ico-box' }, UI.svg('receipt', 20)),
+        h('span', { class: 'grow' }, h('span', { class: 't' }, p.receipt ? 'Recibo ' + p.receipt.number : 'Recibo ainda não emitido'))));
+      body.appendChild(h('div', { class: 'group' }, rows));
+      var acts = [];
+      if (p.receipt && S.receiptDocument && window.PrintDoc) acts.push(UI.button('Ver recibo', { icon: 'receipt', onclick: function () {
+        PrintDoc.preview('Recibo ' + p.receipt.number, S.receiptDocument(p.receipt, p.issuer || {}), []);
+      } }));
+      if (a.pix && p.payment_status === 'pending' && !p.payment_claimed_at) acts.push(UI.button('Pagar com Pix', { variant: 'ghost', icon: 'qr-code', onclick: function () { sh.close('go'); S.pixSheet(a, reload); } }));
+      if (acts.length) body.appendChild(h('div', { class: 'btn-col mt16' }, acts));
+    }).catch(function (e) { Diag.error('meu-pagamento', e); UI.clear(body); body.appendChild(UI.notice('bad', UI.errorText(e, 'Não deu para abrir agora. Tente de novo.'))); });
+    return sh;
+  };
+
   function apptCard(a, reload) {
     var when = a.status === 'reschedule_proposed' ? a.proposed_starts_at : a.starts_at;
     var future = Date.parse(when) > Date.now();
@@ -283,8 +311,12 @@
     }
     if (a.pix && a.price_cents != null && a.payment_status !== 'paid' && !a.payment_claimed_at) actions.push(UI.button('Pagar com Pix', { variant: 'ghost', auto: true, icon: 'qr-code', onclick: function () { S.pixSheet(a, reload); } }));
     if (a.can_review) actions.push(UI.button('Avaliar consulta', { auto: true, icon: 'star', onclick: function () { reviewSheet(a, reload); } }));
+    var payView = hasPayView(a);
+    if (payView) actions.push(UI.button('Pagamento e recibo', { variant: 'ghost', auto: true, icon: 'receipt', onclick: function () { S.myPaymentSheet(a, reload); } }));
+    var head = h(payView ? 'button' : 'div', payView ? { type: 'button', class: 'appt-head appt-open', 'aria-label': 'Ver pagamento e recibo da consulta de ' + UI.dt.whenLabel(when), onclick: function () { S.myPaymentSheet(a, reload); } } : { class: 'appt-head' },
+      h('div', { class: 'grow' }, h('div', { class: 'appt-when' }, UI.dt.whenLabel(when)), h('div', { class: 'muted small' }, 'com ' + a.professional_name)), statusBadge(a));
     return h('article', { class: 'card appt ' + a.status },
-      h('div', { class: 'appt-head' }, h('div', { class: 'grow' }, h('div', { class: 'appt-when' }, UI.dt.whenLabel(when)), h('div', { class: 'muted small' }, 'com ' + a.professional_name)), statusBadge(a)),
+      head,
       h('div', { class: 'metas' }, details), extra, actions.length ? h('div', { class: 'btn-row mt16' }, actions) : null);
   }
 
@@ -313,7 +345,7 @@
       var pick = { day: null, slot: null }, dayBtns = [], slotBox = h('div', { class: 'slot-grid', role: 'group', 'aria-label': 'Horários' });
       var mode = info.accepts_in_person ? 'in_person' : 'online';
       var modeSeg = info.accepts_in_person && info.accepts_online ? UI.segmented({ label: 'Tipo de atendimento', value: mode, options: [['in_person', 'Presencial'], ['online', 'Online']], onChange: function (v) { mode = v; } }) : null;
-      var note = UI.field({ label: 'Quer deixar um recado?', type: 'textarea', optional: true, rows: 2, maxlength: 300, placeholder: 'Ex.: prefiro de manhã.' });
+      var note = UI.field({ label: 'Quer deixar um recado?', type: 'textarea', optional: true, rows: 2, maxlength: 300 });
       var general = h('div', { 'aria-live': 'polite' });
       var send = UI.button('Marcar consulta', { disabled: true });
       send.disabled = true;

@@ -216,7 +216,7 @@
       var date = UI.field({ label: 'Data do comparecimento', type: 'date', required: true, max: today, min: '1900-01-01', value: f0.date || today });
       var start = UI.field({ label: 'Início', type: 'time', optional: true, value: f0.start || '' });
       var end = UI.field({ label: 'Fim', type: 'time', optional: true, value: f0.end || '' });
-      var purpose = UI.field({ label: 'Finalidade ou observação', type: 'textarea', rows: 2, cls: 'short', optional: true, maxlength: 300, value: f0.purpose || '', placeholder: 'Ex.: Para apresentação no trabalho.' });
+      var purpose = UI.field({ label: 'Finalidade ou observação', type: 'textarea', rows: 2, cls: 'short', optional: true, maxlength: 300, value: f0.purpose || '' });
       pick.input.addEventListener('change', function () {
         var s = past.filter(function (x) { return x.id === pick.value(); })[0];
         if (!s) return;
@@ -247,7 +247,7 @@
     var mins = UI.field({ label: 'Duração (min)', inputmode: 'numeric', maxlength: 3, value: String(f0.minutes || (F && F.session_minutes) || 50) });
     var freq = UI.field({ label: 'Frequência', type: 'select', options: C.TCLE_FREQ.map(function (x) { return [x, x]; }), value: freqDefault });
     var mode = UI.field({ label: 'Modalidade', type: 'select', options: C.TCLE_MODE.map(function (x) { return [x, x]; }), value: modeDefault });
-    var sched = UI.field({ label: 'Dia e horário combinados', optional: true, maxlength: 100, value: f0.schedule || c.pref_time || '', placeholder: 'Ex.: terças às 18h' });
+    var sched = UI.field({ label: 'Dia e horário combinados', optional: true, maxlength: 100, value: f0.schedule || c.pref_time || '' });
     var when = UI.field({ label: 'Quando é pago', type: 'select', options: C.TCLE_WHEN.map(function (x) { return [x, x]; }), value: f0.pay_when || C.TCLE_WHEN[0] });
     var methods = UI.field({ label: 'Formas de pagamento aceitas', maxlength: 120, value: f0.pay_methods || 'Pix, dinheiro ou cartão' });
     var hours = UI.field({ label: 'Aviso mínimo para desmarcar (horas)', inputmode: 'numeric', maxlength: 3, value: String(f0.notice_hours != null ? f0.notice_hours : 24) });
@@ -283,8 +283,8 @@
       var proc = f0.procedure || 'Foram realizados ' + done.length + (done.length === 1 ? ' atendimento psicológico' : ' atendimentos psicológicos') +
         (done.length ? ', entre ' + UI.fmtDate(UI.dt.dayOf(done[0].starts_at)) + ' e ' + UI.fmtDate(UI.dt.dayOf(done[done.length - 1].starts_at)) : '') +
         ', na modalidade ' + String(C.LABEL.modality[F && F.modality] || 'presencial').toLowerCase() + ', com utilização de entrevistas e observação clínica.';
-      var requester = UI.field({ label: 'Solicitante ou interessado', required: true, maxlength: 200, value: f0.requester || 'O(A) próprio(a) paciente', placeholder: 'Ex.: o(a) próprio(a) paciente, escola, empresa' });
-      var purpose = UI.field({ label: 'Finalidade do relatório', type: 'textarea', rows: 2, cls: 'short', required: true, maxlength: 500, value: f0.purpose || '', placeholder: 'Ex.: Apresentar à escola o acompanhamento realizado.' });
+      var requester = UI.field({ label: 'Solicitante ou interessado', required: true, maxlength: 200, value: f0.requester || 'O(A) próprio(a) paciente' });
+      var purpose = UI.field({ label: 'Finalidade do relatório', type: 'textarea', rows: 2, cls: 'short', required: true, maxlength: 500, value: f0.purpose || '' });
       var demand = UI.field({ label: '1. Descrição da demanda', type: 'textarea', rows: 4, cls: 'mid', optional: true, maxlength: 4000, value: f0.demand != null ? f0.demand : (c.complaint || '') });
       var procedure = UI.field({ label: '2. Procedimento', type: 'textarea', rows: 4, cls: 'mid', optional: true, maxlength: 4000, value: proc });
       var analysis = UI.field({ label: '3. Análise', type: 'textarea', rows: 6, cls: 'mid', optional: true, maxlength: 8000, value: f0.analysis || '' });
@@ -310,8 +310,8 @@
 
   function referralForm(R, F, init, ctl) {
     var f0 = init || {}, sh;
-    var to = UI.field({ label: 'Para (profissional ou serviço)', required: true, maxlength: 200, value: f0.to || '', placeholder: 'Ex.: Dr(a). Nome, UBS, CAPS' });
-    var spec = UI.field({ label: 'Especialidade ou serviço indicado', optional: true, maxlength: 120, value: f0.specialty || '', placeholder: 'Ex.: psiquiatria, neurologia' });
+    var to = UI.field({ label: 'Para (profissional ou serviço)', required: true, maxlength: 200, value: f0.to || '' });
+    var spec = UI.field({ label: 'Especialidade ou serviço indicado', optional: true, maxlength: 120, value: f0.specialty || '' });
     var reason = UI.field({ label: 'Motivo do encaminhamento', type: 'textarea', rows: 4, cls: 'mid', required: true, maxlength: 4000, value: f0.reason || '' });
     var notes = UI.field({ label: 'Observações e cuidados', type: 'textarea', rows: 3, cls: 'short', optional: true, maxlength: 2000, value: f0.notes || '' });
     var back = UI.checkbox({ label: 'Solicitar retorno ou devolutiva do profissional', sw: true });
@@ -379,7 +379,7 @@
       clear(body);
       var label = UI.field({ label: 'Nome do anexo', maxlength: 120, value: a.label || d.label || '' });
       if (isImg) body.appendChild(h('div', { class: 'att-view' }, h('img', { src: 'data:' + a.mime + ';base64,' + a.content_b64, alt: a.label || 'Anexo' })));
-      else body.appendChild(h('div', { class: 'att-view pdf' }, h('span', { class: 'ico-box lg' }, UI.svg('file-text', 28)), h('b', null, a.file_name), h('span', { class: 'small muted' }, 'Documento PDF. Use o botão abaixo para abrir em outro app.')));
+      else body.appendChild(h('div', { class: 'att-view pdf' }, h('span', { class: 'ico-box lg' }, UI.svg('file-text', 28)), h('b', null, a.file_name), h('span', { class: 'small muted' }, 'Documento PDF')));
       body.appendChild(h('p', { class: 'small muted' }, C.fmtSize(a.size) + ' · adicionado em ' + UI.fmtDate(a.doc_date)));
       var general = h('div', { 'aria-live': 'polite' });
       body.appendChild(h('div', { class: 'btn-row mt16' },

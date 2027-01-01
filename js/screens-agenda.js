@@ -225,8 +225,7 @@
       run: function (reason) { return API.agenda.respond(a.id, 'propose', iso(day.value(), time.value()), reason); }, done: 'Sugestão enviada. Avisamos o(a) paciente.', reload: reload, tag: 'sugerir-horario' });
   }
   function declineSheet(a, reload) {
-    return reasonSheet({ title: 'Recusar o pedido', text: a.full_name + ' pediu ' + T.whenLabel(a.starts_at) + '. O(a) paciente é avisado(a). Se preferir outro horário, use “Sugerir outro horário”.', ok: 'Recusar pedido', danger: true,
-      placeholder: 'Ex.: nesse dia não atendo.', run: function (reason) { return API.agenda.respond(a.id, 'decline', null, reason); }, done: 'Pedido recusado.', reload: reload, tag: 'recusar-pedido' });
+    return reasonSheet({ title: 'Recusar o pedido', text: a.full_name + ' pediu ' + T.whenLabel(a.starts_at) + '. O(a) paciente é avisado(a). Se preferir outro horário, use “Sugerir outro horário”.', ok: 'Recusar pedido', danger: true, run: function (reason) { return API.agenda.respond(a.id, 'decline', null, reason); }, done: 'Pedido recusado.', reload: reload, tag: 'recusar-pedido' });
   }
   function approve(a, btn, reload) {
     UI.busy(btn, true);
@@ -273,7 +272,7 @@
         return;
       }
       if (st.active_id || (live.active && live.appt === a.id)) {
-        sub.textContent = 'Gravando agora. Toque para encerrar a gravação.';
+        sub.textContent = 'Gravando agora';
         btn.querySelector('.t').textContent = 'Encerrar gravação';
         go(function () {
           closeSheet();
@@ -326,13 +325,12 @@
       if (a.mode === 'online' && a.meeting_url) rows.push(h('a', { class: 'item', href: a.meeting_url, target: '_blank', rel: 'noopener' }, h('span', { class: 'ico-box' }, UI.svg('video', 20)), h('span', null, h('span', { class: 't' }, 'Abrir a videochamada'), null)));
       if (future) row('calendar-x', a.series_after > 0 ? 'Cancelar só esta' : 'Cancelar consulta', 'Avisa o(a) paciente', function () {
         sh.close('go');
-        reasonSheet({ title: 'Cancelar a consulta', text: a.full_name + ', ' + T.whenLabel(a.starts_at) + '. O(a) paciente é avisado(a).', ok: 'Cancelar consulta', danger: true, placeholder: 'Ex.: preciso remarcar, desculpe o transtorno.',
+        reasonSheet({ title: 'Cancelar a consulta', text: a.full_name + ', ' + T.whenLabel(a.starts_at) + '. O(a) paciente é avisado(a).', ok: 'Cancelar consulta', danger: true,
           run: function (reason) { return API.agenda.setStatus(a.id, 'canceled_by_professional', reason); }, done: 'Consulta cancelada.', reload: reload, tag: 'cancelar-consulta' });
       }, 'danger');
       if (future && a.series_after > 0) row('calendar-x', 'Cancelar esta e as próximas', (a.series_after + 1) + ' consultas, avisa o(a) paciente', function () {
         sh.close('go');
-        reasonSheet({ title: 'Cancelar esta e as próximas', text: a.full_name + ', a partir de ' + T.whenLabel(a.starts_at) + ': ' + (a.series_after + 1) + ' consultas. O(a) paciente é avisado(a).', ok: 'Cancelar ' + (a.series_after + 1) + ' consultas', danger: true,
-          placeholder: 'Ex.: vou viajar, desculpe o transtorno.', run: function (reason) { return API.agenda.cancelFollowing(a.id, reason); }, done: 'Consultas canceladas.', reload: reload, tag: 'cancelar-proximas' });
+        reasonSheet({ title: 'Cancelar esta e as próximas', text: a.full_name + ', a partir de ' + T.whenLabel(a.starts_at) + ': ' + (a.series_after + 1) + ' consultas. O(a) paciente é avisado(a).', ok: 'Cancelar ' + (a.series_after + 1) + ' consultas', danger: true, run: function (reason) { return API.agenda.cancelFollowing(a.id, reason); }, done: 'Consultas canceladas.', reload: reload, tag: 'cancelar-proximas' });
       }, 'danger');
     }
     if (a.status === 'done' || a.status === 'no_show') {
@@ -581,7 +579,7 @@
       if (d1 < d0) d1 = d0;
       var from = UI.field({ label: 'Do dia', type: 'date', required: true, min: T.today(), value: d0 });
       var to = UI.field({ label: 'Até o dia', type: 'date', required: true, min: T.today(), value: d1 });
-      var why = 'Férias', other = UI.field({ label: 'Qual o motivo?', optional: true, maxlength: 120, placeholder: 'Ex.: congresso' });
+      var why = 'Férias', other = UI.field({ label: 'Qual o motivo?', optional: true, maxlength: 120 });
       other.el.classList.add('hide');
       var chips = UI.segmented({ label: 'Motivo', value: why, options: [['Férias', 'Férias'], ['Recesso', 'Recesso'], ['Feriado', 'Feriado'], ['outro', 'Outro']],
         onChange: function (v) { why = v; other.el.classList.toggle('hide', v !== 'outro'); if (v === 'outro') other.input.focus(); } });
@@ -837,8 +835,7 @@
             var ev = h('button', { type: 'button', class: 'gcal-ev ev-' + a.status + (a.status === 'scheduled' && a.patient_confirmed_at ? ' sure' : ''),
               'aria-label': a.full_name + ', ' + hm(it.s) + ' a ' + hm(it.e) + ', ' + st[1] + (a.series_id ? ', repete' : '') + (a.status === 'scheduled' && a.patient_confirmed_at ? ', confirmou presença' : ''), onclick: function (e) { e.stopPropagation(); apptSheet(a, reload); } },
               h('span', { class: 'n' }, view === 'semana' ? UI.firstName(a.full_name) : a.full_name),
-              view === 'dia' ? h('span', { class: 'm' }, hm(it.s) + ' a ' + hm(it.e) + ' · ' + (MODE[a.mode] || a.mode)) : null,
-              view === 'dia' ? h('span', { class: 'm' }, [st[1]].concat(a.status === 'scheduled' && a.patient_confirmed_at ? ['Confirmou presença'] : [],
+              view === 'dia' ? h('span', { class: 'm' }, [hm(it.s) + ' a ' + hm(it.e), MODE[a.mode] || a.mode, st[1]].concat(a.status === 'scheduled' && a.patient_confirmed_at ? ['Confirmou presença'] : [],
                 a.price_cents != null && a.payment_status === 'paid' ? [UI.money(a.price_cents) + ' (pago)'] : [], a.series_id ? ['Repete'] : []).join(' · ')) : null);
             tint(ev, a);
             sty(ev, { top: vy(it.s), height: vh(it.s, it.e), left: 'calc(' + (it.lane * w) + '% + 2px)', width: 'calc(' + w + '% - 4px)' });
@@ -940,7 +937,7 @@
     var t0 = UI.field({ label: 'Das', type: 'time', value: '12:00' }), t1 = UI.field({ label: 'Até às', type: 'time', value: '14:00' });
     var times = h('div', { class: 'grid2 hide' }, t0.el, t1.el);
     var seg = UI.segmented({ label: 'O que fechar', value: kind, options: [['day', 'Dia inteiro'], ['hours', 'Alguns horários']], onChange: function (v) { kind = v; times.classList.toggle('hide', v !== 'hours'); } });
-    var reason = UI.field({ label: 'Motivo', optional: true, maxlength: 120, placeholder: 'Ex.: férias, congresso' });
+    var reason = UI.field({ label: 'Motivo', optional: true, maxlength: 120 });
     var general = h('div', { 'aria-live': 'polite' });
     var btn = UI.button('Fechar', { type: 'submit' });
     var form = h('form', { class: 'card', novalidate: true, onsubmit: function (ev) {
@@ -1000,21 +997,23 @@
       WEEK_ORDER.forEach(function (d) { hours[d] = []; });
       g.hours.forEach(function (x) { hours[x.weekday].push({ starts: x.starts, ends: x.ends }); });
 
-      var enabled = UI.toggle({ value: s.booking_enabled, label: 'Receber pedidos de consulta pelo Senso', onChange: function () { later(); } });
-      var inP = UI.checkbox({ label: 'Atendo presencialmente', sw: true }), onl = UI.checkbox({ label: 'Atendo online', sw: true });
+      var enabled = UI.toggle({ value: s.booking_enabled, label: 'Pacientes podem pedir consulta pelo app', onChange: function () { later(); } });
+      var inP = UI.checkbox({ label: 'Presencial', sw: true }), onl = UI.checkbox({ label: 'Online', sw: true });
       inP.input.checked = !!s.accepts_in_person; onl.input.checked = !!s.accepts_online;
       function choice(label, key, opts, value, hint) { return UI.field({ label: label, type: 'select', hint: hint, options: opts.map(function (o) { return [String(o[0]), o[1]]; }), value: String(value) }); }
-      var sess = choice('Duração da consulta', 'session_minutes', [[30, '30 minutos'], [40, '40 minutos'], [45, '45 minutos'], [50, '50 minutos'], [60, '1 hora'], [75, '1h15'], [90, '1h30']], s.session_minutes);
+      var sess = choice('Duração', 'session_minutes', [[30, '30 minutos'], [40, '40 minutos'], [45, '45 minutos'], [50, '50 minutos'], [60, '1 hora'], [75, '1h15'], [90, '1h30']], s.session_minutes);
       if (!sess.input.querySelector('option[value="' + s.session_minutes + '"]')) { sess.input.appendChild(h('option', { value: String(s.session_minutes) }, s.session_minutes + ' minutos')); sess.input.value = String(s.session_minutes); }
-      var buf = choice('Intervalo entre uma consulta e outra', 'buffer_minutes', [[0, 'Sem intervalo'], [5, '5 minutos'], [10, '10 minutos'], [15, '15 minutos'], [20, '20 minutos'], [30, '30 minutos']], s.buffer_minutes, 'Tempo livre que fica depois de cada consulta.');
-      var step = choice('Mostrar horários de quanto em quanto tempo', 'step_minutes', [[15, '15 minutos'], [20, '20 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']], s.step_minutes, 'Ex.: a cada 1 hora, o paciente vê 09:00, 10:00, 11:00.');
-      var notice = choice('Prazo mínimo para o paciente pedir consulta', 'min_notice_hours', [[0, 'Pode pedir em cima da hora'], [2, '2 horas antes'], [6, '6 horas antes'], [12, '12 horas antes'], [24, '1 dia antes'], [48, '2 dias antes'], [72, '3 dias antes']], s.min_notice_hours, 'Horários que começam antes desse prazo não aparecem para o paciente. Ex.: com 1 dia antes, quem pede hoje às 10:00 só vê horários a partir de amanhã às 10:00.');
-      var ahead = choice('Até quando o paciente pode pedir', 'max_days_ahead', [[14, '14 dias'], [30, '30 dias'], [60, '60 dias'], [90, '90 dias'], [120, '120 dias']], s.max_days_ahead, 'Quantos dias para frente sua agenda fica aberta para pedidos.');
-      [[notice, s.min_notice_hours], [ahead, s.max_days_ahead]].forEach(function (p) {
+      var buf = choice('Pausa depois de cada consulta', 'buffer_minutes', [[0, 'Sem pausa'], [5, '5 minutos'], [10, '10 minutos'], [15, '15 minutos'], [20, '20 minutos'], [30, '30 minutos']], s.buffer_minutes);
+      var step = choice('Horários a cada', 'step_minutes', [[15, '15 minutos'], [20, '20 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']], s.step_minutes);
+      /* 30/12: sem a opção "em cima da hora"; o mínimo passa a ser 2 horas */
+      var minNotice = Math.max(2, Number(s.min_notice_hours) || 0);
+      var notice = choice('Pedir com antecedência de', 'min_notice_hours', [[2, '2 horas'], [6, '6 horas'], [12, '12 horas'], [24, '1 dia'], [48, '2 dias'], [72, '3 dias']], minNotice);
+      var ahead = choice('Agenda aberta para os próximos', 'max_days_ahead', [[14, '14 dias'], [30, '30 dias'], [60, '60 dias'], [90, '90 dias'], [120, '120 dias']], s.max_days_ahead);
+      [[notice, minNotice], [ahead, s.max_days_ahead]].forEach(function (p) {
         if (!p[0].input.querySelector('option[value="' + p[1] + '"]')) { p[0].input.appendChild(h('option', { value: String(p[1]) }, String(p[1]))); p[0].input.value = String(p[1]); }
       });
-      var price = UI.field({ label: 'Valor da consulta (R$)', optional: true, inputmode: 'decimal', maxlength: 12, value: moneyText(s.price_cents) });
-      var office = UI.field({ label: 'Endereço ou recado do consultório', type: 'textarea', optional: true, rows: 3, maxlength: 300, value: s.office_note || '' });
+      var price = UI.field({ label: 'Valor (R$)', optional: true, inputmode: 'decimal', maxlength: 12, value: moneyText(s.price_cents) });
+      var office = UI.field({ label: 'Endereço do consultório', type: 'textarea', optional: true, rows: 3, maxlength: 300, value: s.office_note || '' });
 
       var hoursBox = h('div', { class: 'hours-edit' });
       function drawHours() {
@@ -1027,24 +1026,40 @@
             /* o seletor de hora do Android nem sempre dispara "change": escuta os dois (08/12) */
             ['input', 'change', 'blur'].forEach(function (evn) { a.addEventListener(evn, function () { r.starts = a.value; }); b.addEventListener(evn, function () { r.ends = b.value; }); });
             return h('div', { class: 'hours-row' }, a, h('span', { class: 'muted' }, 'até'), b,
-              h('button', { type: 'button', class: 'linkbtn small danger-link', 'aria-label': 'Remover horário de ' + WEEK_NAME[d], onclick: function () { list.splice(i, 1); drawHours(); later(); } }, 'Remover'));
+              h('button', { type: 'button', class: 'icon-btn hours-del', 'aria-label': 'Remover horário de ' + WEEK_NAME[d], onclick: function () { list.splice(i, 1); drawHours(); later(); } }, UI.svg('x', 18)));
           });
           hoursBox.appendChild(h('div', { class: 'hours-day' }, h('div', { class: 'hours-name' }, h('b', null, WEEK_NAME[d])),
             h('div', { class: 'grow' }, rows.length ? rows : h('span', { class: 'muted small' }, 'Não atende'),
-              h('button', { type: 'button', class: 'linkbtn small', onclick: function () { list.push(list.length ? { starts: '14:00', ends: '18:00' } : { starts: '09:00', ends: '12:00' }); drawHours(); later(); } }, '+ Adicionar horário'))));
+              h('button', { type: 'button', class: 'linkbtn small', onclick: function () { list.push(list.length ? { starts: '14:00', ends: '18:00' } : { starts: '09:00', ends: '12:00' }); drawHours(); later(); } }, '+ Adicionar'))));
         });
       }
       drawHours();
       var preset = h('button', { type: 'button', class: 'btn ghost sm auto', onclick: function () {
         [1, 2, 3, 4, 5].forEach(function (d) { hours[d] = [{ starts: '09:00', ends: '12:00' }, { starts: '14:00', ends: '18:00' }]; }); drawHours(); later();
-      } }, 'Preencher segunda a sexta (9h às 12h e 14h às 18h)');
+      } }, 'Segunda a sexta, 9h às 12h e 14h às 18h');
+
+      /* prévia do que o paciente vê (30/12): mostra em vez de explicar */
+      var preview = h('div', { class: 'slot-preview', 'aria-live': 'polite' });
+      function toMin(x) { return +x.slice(0, 2) * 60 + +x.slice(3, 5); }
+      function drawPreview() {
+        clear(preview);
+        var d = WEEK_ORDER.filter(function (k) { return hours[k].some(function (r) { return r.starts && r.ends && r.ends > r.starts; }); })[0];
+        if (d == null) return;
+        var len = +sess.value() || 50, every = +step.value() || 60, out = [];
+        hours[d].forEach(function (r) {
+          if (!r.starts || !r.ends || r.ends <= r.starts) return;
+          for (var m = toMin(r.starts); m + len <= toMin(r.ends) && out.length < 12; m += every) out.push(hm(m));
+        });
+        preview.appendChild(h('div', { class: 'lbl' }, 'O paciente vê na ' + WEEK_NAME[d].toLowerCase() + (d === 0 || d === 6 ? '' : '-feira') + ':'));
+        preview.appendChild(out.length ? h('div', { class: 'slot-chips' }, out.map(function (t) { return h('span', { class: 'slot-chip' }, t); })) : h('p', { class: 'muted small mb0' }, 'Nenhum horário.'));
+      }
 
       var general = h('div', { 'aria-live': 'polite' });
       var save = UI.button('Salvar', { type: 'submit' });
       save.classList.add('mt16', 'hide');   /* salva sozinho; o botão fica só para o Enter */
       /* salva sozinho a cada mudança (08/12): nada se perde por esquecer o botão */
       var timer = null, saving = false, again = false;
-      function later() { clearTimeout(timer); timer = setTimeout(doSave, 900); }
+      function later() { clearTimeout(timer); timer = setTimeout(doSave, 900); drawPreview(); }
       function doSave() {
         if (saving) { again = true; return; }
         general.textContent = '';
@@ -1068,13 +1083,15 @@
           .catch(function (e) { saving = false; again = false; UI.busy(save, false); Diag.error('salvar-agenda', e); general.appendChild(UI.notice('bad', UI.errorText(e, 'Não foi possível salvar agora.'))); });
       }
       var form = h('form', { novalidate: true, onsubmit: function (ev) { ev.preventDefault(); clearTimeout(timer); doSave(); } },
-        h('section', { class: 'card' }, h('div', { class: 'item flat' }, h('span', null, h('span', { class: 't' }, 'Receber pedidos de consulta pelo Senso'), null), enabled.el),
+        h('section', { class: 'card' }, h('div', { class: 'item flat' }, h('span', { class: 'grow' }, h('span', { class: 't' }, 'Pacientes podem pedir consulta pelo app')), enabled.el),
           h('div', { class: 'mt16' }, inP.el, onl.el)),
-        h('section', { class: 'card' }, h('h2', null, 'Horários de atendimento'), hoursBox, h('div', { class: 'mt16' }, preset)),
-        h('section', { class: 'card' }, h('h2', null, 'Regras dos pedidos de consulta'), sess.el, buf.el, step.el, notice.el, ahead.el),
-        h('section', { class: 'card' }, h('h2', null, 'Valor e local'), price.el, office.el),
+        h('section', { class: 'card' }, h('h2', null, 'Dias e horários'), hoursBox, h('div', { class: 'mt16' }, preset)),
+        h('section', { class: 'card' }, h('h2', null, 'Consulta'), h('div', { class: 'grid2' }, sess.el, buf.el), price.el),
+        h('section', { class: 'card' }, h('h2', null, 'Pedidos'), step.el, notice.el, ahead.el, preview),
+        h('section', { class: 'card' }, h('h2', null, 'Local'), office.el),
         general, save);
       form.addEventListener('change', later);
+      drawPreview();
       form.addEventListener('input', function (e) { if (e.target.type === 'time') later(); });
       box.appendChild(form);
     }).catch(function (e) { Diag.error('ajustes-agenda', e); clear(box); box.appendChild(UI.notice('bad', 'Não foi possível carregar os ajustes agora.')); });

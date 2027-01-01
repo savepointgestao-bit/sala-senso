@@ -65,7 +65,7 @@
   S.editProfile = function (ctx) {
     var p = ctx.me.profile, isPat = p.role === 'patient', today = UI.today();
     var name = UI.field({ label: 'Nome completo', autocomplete: 'name', required: true, autocapitalize: 'words', maxlength: 120, value: p.full_name });
-    var phone = UI.phoneField({ label: isPat ? 'Celular (WhatsApp) com DDD' : 'Celular com DDD', optional: !isPat, value: p.phone || '', hint: isPat ? 'Os lembretes da consulta pelo WhatsApp chegam neste número.' : null });
+    var phone = UI.phoneField({ label: isPat ? 'Celular (WhatsApp) com DDD' : 'Celular com DDD', optional: !isPat, value: p.phone || '' });
     var birth = isPat ? UI.field({ label: 'Data de nascimento', type: 'date', autocomplete: 'bday', required: true, max: today, min: '1900-01-01', value: p.birth_date || '' }) : null;
     var gName = isPat ? UI.field({ label: 'Nome do responsável', autocapitalize: 'words', maxlength: 120, value: p.guardian_name || '' }) : null;
     var gPhone = isPat ? UI.phoneField({ label: 'Celular do responsável', value: p.guardian_phone || '' }) : null;

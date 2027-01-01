@@ -608,6 +608,8 @@
       respond: function (id, accept) { return sb.rpc('respond_proposal', { p_id: id, p_accept: !!accept }).then(ok).then(function () { return true; }); },
       cancel: function (id) { return sb.rpc('cancel_my_appointment', { p_appointment: id }).then(ok).then(function () { return true; }); },
       mine: function () { return sb.rpc('my_appointments').then(ok); },
+      /* 31/12: pagamento e recibo de uma consulta, para o paciente */
+      payment: function (id) { return sb.rpc('my_appointment_payment', { p_appointment: id }).then(ok); },
       /* "Vou comparecer": um toque, sem texto. Devolve a hora da confirmacao. */
       confirmAttendance: function (id) { return sb.rpc('confirm_my_attendance', { p_appointment: id }).then(ok); },
       /* 08/12: humor antes da sessão e "Já paguei" (comprovante opcional, base64 sem o prefixo data:) */

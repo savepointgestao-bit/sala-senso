@@ -443,7 +443,7 @@
       ? h('a', { class: 'btn ghost sm auto', href: cfg.crpLookupUrl, target: '_blank', rel: 'noopener noreferrer' }, UI.svg('id-card', 18), 'Consultar CRP no CFP') : null;
 
     return S.shell(ctx, 'equipe', [
-      h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, 'Equipe'), h('div', { class: 'sub' }, owner ? 'Contas dos psicólogos, suporte, segurança e moderadores' : 'Moderação: CRP, acesso, planos e suporte')), lookup),
+      h('div', { class: 'hello' }, h('div', { class: 'grow' }, h('h1', null, 'Equipe')), lookup),
       S.mfaTip(ctx),
       seg.el, countsHolder, filterHolder, holder
     ]);

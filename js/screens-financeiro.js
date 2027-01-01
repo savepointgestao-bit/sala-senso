@@ -138,8 +138,7 @@
       function again() { if (o.onChange) o.onChange(); S.receiptSheet(id, o); }
       if (!rc.canceled) extra.push(UI.button('Cancelar recibo', { variant: 'ghost', onclick: function () {
         pv.close('go');
-        reasonSheet({ title: 'Cancelar o recibo ' + rc.number, text: 'O número não é reaproveitado: o recibo fica na lista como cancelado, com a marca no papel. Se precisar, dá para reativar depois.', label: 'Motivo (opcional)',
-          placeholder: 'Ex.: valor errado.', ok: 'Cancelar recibo', danger: true, run: function (why) { return fin().cancelReceipt(id, why); }, done: 'Recibo cancelado.', tag: 'cancelar-recibo', after: again });
+        reasonSheet({ title: 'Cancelar o recibo ' + rc.number, text: 'O número não é reaproveitado: o recibo fica na lista como cancelado, com a marca no papel. Se precisar, dá para reativar depois.', label: 'Motivo (opcional)', ok: 'Cancelar recibo', danger: true, run: function (why) { return fin().cancelReceipt(id, why); }, done: 'Recibo cancelado.', tag: 'cancelar-recibo', after: again });
       } }));
       else extra.push(UI.button('Reativar recibo', { variant: 'ghost', onclick: function () {
         UI.busy(this, true);
@@ -342,7 +341,7 @@
   S.expenseSheet = function (o) {
     o = o || {};
     var ex = o.expense || null, today = UI.today(), maxDay = T.addDays(today, 31);
-    var desc = UI.field({ label: 'Descrição', maxlength: 120, value: ex ? ex.description : '', placeholder: 'Ex.: aluguel da sala', autocapitalize: 'sentences' });
+    var desc = UI.field({ label: 'Descrição', maxlength: 120, value: ex ? ex.description : '', autocapitalize: 'sentences' });
     var amount = UI.field({ label: 'Valor', inputmode: 'decimal', placeholder: '800,00', maxlength: 12, value: ex ? C.moneyText(ex.amount_cents) : '' });
     var date = UI.field({ label: 'Data', type: 'date', required: true, max: maxDay, min: '2000-01-01', value: ex ? ex.paid_on : today });
     var cat = UI.field({ label: 'Categoria', type: 'select', options: C.EXPENSE_CATS, value: ex ? ex.category : 'rent' });

@@ -561,8 +561,9 @@
       mfaRow = null; /* paciente nao usa 2FA: nao mostra linha "em breve" */
     } else if (enrolled) {
       var how = ctx.mfa.totp && ctx.mfa.wa ? 'App autenticador e WhatsApp' : (ctx.mfa.wa ? 'Pelo WhatsApp' + (ctx.mfa.waEnd ? ' terminado em ' + ctx.mfa.waEnd : '') : 'Pelo app autenticador');
-      mfaRow = h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('shield-check', 20)),
-        h('span', null, h('span', { class: 't' }, 'Verificação em duas etapas'), h('span', { class: 's' }, how)), h('span', { class: 'badge ok tag' }, 'Ativa'));
+      mfaRow = h('div', { class: 'item mfa-row' }, h('span', { class: 'ico-box' }, UI.svg('shield-check', 20)),
+        h('span', { class: 'grow' }, h('span', { class: 't' }, 'Verificação em duas etapas'),
+          h('span', { class: 'mfa-sub' }, h('span', { class: 'badge ok tag' }, 'Ativa'), h('span', { class: 's' }, how))));
       /* uma linha só: "Ativa" e, quando não é obrigatória, o botão pequeno para desativar ali mesmo */
     } else {
       mfaRow = linkRow('shield-check', 'Verificação em duas etapas', '#/ativar-2fa', 'Recomendada');
@@ -589,7 +590,8 @@
       auth.hasPassword ? linkRow('key-round', 'Alterar senha', '#/redefinir-senha?interna=1')
         : h('div', { class: 'item' }, h('span', { class: 'ico-box' }, UI.svg('key-round', 20)), h('span', null, h('span', { class: 't' }, 'Você entra com ' + (via || 'sua conta Google ou Microsoft')), h('span', { class: 's' }, 'Sem senha no Senso. A senha é a do ' + (via || 'provedor')))),
       othersBtn,
-      mfaRow);
+      mfaRow,
+      S.lockRow ? S.lockRow(ctx) : null);
 
     /* so no app do celular: bloqueio por PIN e lembretes de consulta */
     var device = S.deviceGroup ? S.deviceGroup(ctx) : null;

@@ -6,7 +6,7 @@
   var h = UI.h, dt = UI.dt;
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
-  var PLACEHOLDER = 'Pergunte, por exemplo: quem faltou?';
+  var PLACEHOLDER = 'Escreva aqui';
   var ACTIVE = ['scheduled', 'done', 'no_show', 'requested', 'reschedule_proposed'];
   var LABEL = { scheduled: 'marcada', done: 'realizada', no_show: 'faltou', requested: 'pedido', reschedule_proposed: 'aguardando o paciente' };
 

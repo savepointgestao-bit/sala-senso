@@ -25,7 +25,7 @@
       var s = free.filter(function (x) { return x.id === appt.value(); })[0];
       if (s) date.input.value = UI.dt.dayOf(s.starts_at) > today ? today : UI.dt.dayOf(s.starts_at);
     });
-    var title = UI.field({ label: 'Título', optional: true, maxlength: 120, value: note ? note.title || '' : '', placeholder: 'Ex.: Primeira sessão' });
+    var title = UI.field({ label: 'Título', optional: true, maxlength: 120, value: note ? note.title || '' : '' });
     var mood = UI.field({ label: 'Humor do paciente na sessão', type: 'select', options: [['', 'Não registrar']].concat(Charts.MOOD.map(function (m, i) { return [String(i + 1), (i + 1) + ', ' + m]; })), value: note && note.mood ? String(note.mood) : '' });
     var demand = UI.field({ label: 'Demanda ou tema', type: 'textarea', rows: 2, cls: 'short', maxlength: 4000, value: note ? note.demand || '' : '' });
     var interv = UI.field({ label: 'Intervenções', type: 'textarea', rows: 2, cls: 'short', maxlength: 4000, value: note ? note.interventions || '' : '' });

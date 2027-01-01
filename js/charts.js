@@ -42,7 +42,7 @@
     }
     function paintDetail() {
       UI.clear(detail);
-      if (!picked) { detail.appendChild(h('p', { class: 'muted small mb0' }, 'Toque em um dia para ver os detalhes.')); return; }
+      if (!picked) return;
       var d = byDay[picked];
       detail.appendChild(h('div', { class: 'cal-d-title' }, T.dayLabel(picked)));
       if (!d) { detail.appendChild(h('p', { class: 'muted small mb0' }, 'Sem registro de humor neste dia.')); return; }

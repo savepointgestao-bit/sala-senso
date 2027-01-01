@@ -21,6 +21,7 @@
     if (/guardian_required|guardian_invalid/.test(m)) return 'Para menores de 18 anos, informe o nome e o celular de um responsável.';
     if (/birth_date_required|birth_date_invalid/.test(m)) return 'Confira a data de nascimento.';
     if (/phone_invalid/.test(m)) return 'Confira o número de celular.';
+    if (/cpf_required/.test(m)) return 'Digite o CPF.';
     if (/cpf_invalid/.test(m)) return 'CPF inválido. Confira os números.';
     if (/cpf_taken/.test(m)) return 'Já existe uma conta com este CPF.';
     if (/consent_required/.test(m)) return 'Aceite os termos para continuar.';
